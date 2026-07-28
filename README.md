@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://via.placeholder.com/150/0f172a/10b981?text=TokenForge" alt="TokenForge Logo" width="150"/>
+  <img src="https://via.placeholder.com/150/0f172a/10b981?text=TokenForge" alt="TokenForge Logo" width="150"/
   <h1>TokenForge</h1>
   <p><b>The open-source playground for studying, benchmarking, profiling, and optimizing LLM inference.</b></p>
   
