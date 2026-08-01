@@ -15,7 +15,7 @@
 
 Unlike a generic chatbot wrapper, TokenForge is a highly modular research platform that exposes the internal mechanics of modern LLM inference. It answers fundamental engineering questions: How fast can a model be served? Which mathematical techniques yield the highest performance gains? What is the impact of different scheduling strategies on P99 latency?
 
----
+--- 
 
 ##  Performance Showcase
 
