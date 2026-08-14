@@ -41,7 +41,7 @@ TokenForge implements iteration-level continuous batching, custom CUDA/Triton ke
 
 ---
 
-## 🧩 Feature Matrix
+## 🧩 Feature Matrix 
 
 How TokenForge compares to production inference engines:
 
