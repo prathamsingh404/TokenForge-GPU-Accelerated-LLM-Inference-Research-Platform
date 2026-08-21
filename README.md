@@ -7,7 +7,7 @@
   [![CUDA](https://img.shields.io/badge/CUDA-11.8%2B-green.svg)](https://developer.nvidia.com/cuda-toolkit)
   [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-red.svg)](https://pytorch.org/)
   [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-</div>
+</div> 
 
 <br/>
       
