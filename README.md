@@ -13,8 +13,8 @@
       
 **TokenForge** is an inference infrastructure ecosystem built in PyTorch and CUDA. It is designed to evaluate, benchmark, and optimize the inference performance of Large Language Models (LLMs) on consumer and enterprise GPU hardware. 
 
-Unlike a generic chatbot wrapper, TokenForge is a highly modular research platform that exposes the internal mechanics of modern LLM inference. It answers fundamental engineering questions: How fast can a model be serve d? Which mathematical techniques yield the highest performance gains? What is the impact of different scheduling strategies on P99 latency
-
+Unlike a generic chatbot wrapper, TokenForge is a highly modular research platform that exposes the internal mechanics of modern LLM inference. It answers fundamental engineering questions: How fast can a model be serve d? Which mathematical techniques yield the highest performance gains? What is the impact of different scheduling strategies on P99 latency 
+ 
 --- 
 
 ##  Performance Showcase  
