@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://via.placeholder.com/150/0f172a/10b981?text=TokenForge" alt="TokenForge Logo" width="150"/
   <h1>TokenForge</h1>
-  <p><b>The open-source playground for studying, benchmarking, profiling, and optimizing LLM inference.</b></p>
+  <p><b>The open-source playground for studying, benchmarking, profiling, and optimizing LLM inference.</b></p> 
   
   [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/release/python-3100/)
   [![CUDA](https://img.shields.io/badge/CUDA-11.8%2B-green.svg)](https://developer.nvidia.com/cuda-toolkit)
