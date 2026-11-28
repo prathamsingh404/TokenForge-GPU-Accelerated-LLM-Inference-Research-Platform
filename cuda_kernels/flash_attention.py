@@ -18,6 +18,8 @@ from torch.utils.cpp_extension import load_inline
 CUDA_SOURCE = r"""
 #include <torch/extension.h>
 #include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
 #include <float.h>
 
 #define BLOCK_SIZE 32
@@ -41,8 +43,6 @@ __global__ void flash_attention_kernel(
 
     if (q_idx >= seq_len || d >= head_dim) return;
 
-    // Load this query row
-    float q_val = Q[q_idx * head_dim + d];
 
     // Online softmax accumulators
     float running_max = -FLT_MAX;
@@ -85,6 +85,8 @@ torch::Tensor flash_attention_cuda(
     torch::Tensor V
 ) {
     TORCH_CHECK(Q.dim() == 2 && K.dim() == 2 && V.dim() == 2, "Inputs must be 2D");
+    TORCH_CHECK(Q.sizes() == K.sizes() && K.sizes() == V.sizes(), "Q, K and V shapes must agree");
+    TORCH_CHECK(Q.size(0) > 0 && Q.size(1) > 0 && Q.size(1) <= 1024, "Require nonempty rows and 1..1024 features");
     int seq_len = Q.size(0);
     int head_dim = Q.size(1);
 
@@ -93,7 +95,7 @@ torch::Tensor flash_attention_cuda(
 
     // One block per query position, head_dim threads per block
     int threads = min(head_dim, 1024);
-    flash_attention_kernel<<<seq_len, threads>>>(
+    flash_attention_kernel<<<seq_len, threads, 0, c10::cuda::getCurrentCUDAStream()>>>(
         Q.data_ptr<float>(),
         K.data_ptr<float>(),
         V.data_ptr<float>(),
@@ -101,6 +103,7 @@ torch::Tensor flash_attention_cuda(
         seq_len, head_dim, scale
     );
 
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
     return O;
 }
 """
@@ -128,7 +131,7 @@ def flash_attention(Q: torch.Tensor, K: torch.Tensor, V: torch.Tensor) -> torch.
     """Simplified Flash Attention with online softmax."""
     mod = _get_module()
     return mod.flash_attention_cuda(
-        Q.float().cuda(), K.float().cuda(), V.float().cuda()
+        Q.float().cuda().contiguous(), K.float().cuda().contiguous(), V.float().cuda().contiguous()
     )
 
 

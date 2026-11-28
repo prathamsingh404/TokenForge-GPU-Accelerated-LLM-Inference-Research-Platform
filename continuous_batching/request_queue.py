@@ -9,42 +9,17 @@ Each request has a unique ID, prompt, and generation parameters.
 import asyncio
 import time
 import uuid
-from dataclasses import dataclass, field
-from enum import Enum
-from typing import Optional
+from tokenforge.schedulers.base import RequestStatus, SchedulerRequest
 
 
-class RequestStatus(Enum):
-    PENDING = "pending"
-    PREFILLING = "prefilling"
-    DECODING = "decoding"
-    COMPLETED = "completed"
-    FAILED = "failed"
+class InferenceRequest(SchedulerRequest):
+    """Scheduler-compatible request with a generated ID for the legacy queue API."""
 
-
-@dataclass
-class InferenceRequest:
-    prompt: str
-    max_new_tokens: int = 64
-    request_id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
-    status: RequestStatus = RequestStatus.PENDING
-    arrival_time: float = field(default_factory=time.monotonic)
-    first_token_time: Optional[float] = None
-    completion_time: Optional[float] = None
-    generated_tokens: int = 0
-    output_text: str = ""
-
-    @property
-    def ttft(self) -> Optional[float]:
-        if self.first_token_time and self.arrival_time:
-            return self.first_token_time - self.arrival_time
-        return None
-
-    @property
-    def total_latency(self) -> Optional[float]:
-        if self.completion_time and self.arrival_time:
-            return self.completion_time - self.arrival_time
-        return None
+    def __init__(self, prompt, max_new_tokens=64, request_id=None, *args, **kwargs):
+        super().__init__(
+            uuid.uuid4().hex if request_id is None else request_id,
+            prompt, max_new_tokens, *args, **kwargs
+        )
 
 
 class RequestQueue:

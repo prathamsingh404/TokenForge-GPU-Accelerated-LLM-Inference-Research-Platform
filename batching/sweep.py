@@ -45,6 +45,8 @@ def run_batch_sweep(
     console.print(f"[bold magenta]{'='*60}[/]\n")
 
     # Load model once
+    if quantization not in {"fp16", "fp32"}:
+        raise ValueError("Batch sweep supports fp16 and fp32")
     dtype = torch.float16 if quantization == "fp16" else torch.float32
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     if tokenizer.pad_token is None:

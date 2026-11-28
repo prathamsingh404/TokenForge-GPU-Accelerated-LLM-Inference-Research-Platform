@@ -17,6 +17,8 @@ from torch.utils.cpp_extension import load_inline
 CUDA_SOURCE = r"""
 #include <torch/extension.h>
 #include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
 
 #define TILE_SIZE 16
 
@@ -94,10 +96,11 @@ torch::Tensor matmul_naive(torch::Tensor A, torch::Tensor B) {
     dim3 blocks((N + TILE_SIZE - 1) / TILE_SIZE,
                 (M + TILE_SIZE - 1) / TILE_SIZE);
 
-    matmul_naive_kernel<<<blocks, threads>>>(
+    matmul_naive_kernel<<<blocks, threads, 0, c10::cuda::getCurrentCUDAStream()>>>(
         A.data_ptr<float>(), B.data_ptr<float>(),
         C.data_ptr<float>(), M, N, K
     );
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
     return C;
 }
 
@@ -112,10 +115,11 @@ torch::Tensor matmul_tiled(torch::Tensor A, torch::Tensor B) {
     dim3 blocks((N + TILE_SIZE - 1) / TILE_SIZE,
                 (M + TILE_SIZE - 1) / TILE_SIZE);
 
-    matmul_tiled_kernel<<<blocks, threads>>>(
+    matmul_tiled_kernel<<<blocks, threads, 0, c10::cuda::getCurrentCUDAStream()>>>(
         A.data_ptr<float>(), B.data_ptr<float>(),
         C.data_ptr<float>(), M, N, K
     );
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
     return C;
 }
 """
@@ -142,12 +146,12 @@ def _get_module():
 
 def matmul_naive(A: torch.Tensor, B: torch.Tensor) -> torch.Tensor:
     mod = _get_module()
-    return mod.matmul_naive(A.float().cuda(), B.float().cuda())
+    return mod.matmul_naive(A.float().cuda().contiguous(), B.float().cuda().contiguous())
 
 
 def matmul_tiled(A: torch.Tensor, B: torch.Tensor) -> torch.Tensor:
     mod = _get_module()
-    return mod.matmul_tiled(A.float().cuda(), B.float().cuda())
+    return mod.matmul_tiled(A.float().cuda().contiguous(), B.float().cuda().contiguous())
 
 
 def benchmark_matmul(sizes: list[int] = None, num_runs: int = 20):

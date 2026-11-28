@@ -46,10 +46,9 @@ class RooflinePoint:
         """Achieved memory bandwidth (bytes/s)."""
         return self.bytes_accessed / max(self.elapsed_s, 1e-12)
 
-    @property
-    def is_memory_bound(self) -> bool:
-        """Rough heuristic: OI < 10 is usually memory-bound on modern GPUs."""
-        return self.operational_intensity < 10
+    def predicted_memory_bound(self, ridge_flops_per_byte: float) -> bool:
+        """Classify against the measured compute/bandwidth ridge for this experiment."""
+        return self.operational_intensity < ridge_flops_per_byte
 
 
 def estimate_gpu_peak_performance(device_index: int = 0) -> dict:
@@ -155,8 +154,8 @@ def run_roofline_analysis():
     # GPU characteristics
     gpu = estimate_gpu_peak_performance()
     console.print(f"GPU: {gpu['gpu_name']}")
-    console.print(f"Peak Bandwidth: {gpu['peak_bandwidth_gb_s']:.1f} GB/s")
-    console.print(f"Peak Compute: {gpu['peak_flops_tflop_s']:.2f} TFLOP/s (FP16)")
+    console.print(f"Copy bandwidth: {gpu['peak_bandwidth_gb_s']:.1f} GB/s")
+    console.print(f"Measured GEMM throughput: {gpu['peak_flops_tflop_s']:.2f} TFLOP/s (FP16)")
     console.print(f"Ridge Point (OI): {gpu['ridge_point']:.1f} FLOP/byte\n")
 
     # Measure points
@@ -167,10 +166,10 @@ def run_roofline_analysis():
     table.add_column("OI (FLOP/B)", justify="right", style="yellow")
     table.add_column("GFLOP/s", justify="right", style="green")
     table.add_column("BW (GB/s)", justify="right")
-    table.add_column("Bound", style="magenta")
+    table.add_column("Predicted bound", style="magenta")
 
     for p in points:
-        bound = "Memory" if p.is_memory_bound else "Compute"
+        bound = "Memory" if p.predicted_memory_bound(gpu["ridge_point"]) else "Compute"
         table.add_row(
             p.name,
             f"{p.operational_intensity:.1f}",
@@ -189,7 +188,7 @@ def run_roofline_analysis():
                 "oi": p.operational_intensity,
                 "gflops": p.achieved_flops / 1e9,
                 "bw_gbs": p.achieved_bandwidth / 1e9,
-                "bound": "memory" if p.is_memory_bound else "compute",
+                "bound": "memory" if p.predicted_memory_bound(gpu["ridge_point"]) else "compute",
             }
             for p in points
         ],

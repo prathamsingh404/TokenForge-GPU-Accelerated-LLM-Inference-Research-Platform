@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from typing import Optional
 from pathlib import Path
 
-import torch
 
 
 @dataclass
@@ -74,7 +73,7 @@ class LatencyHeatmap:
         matrix = np.zeros((len(y_values), len(x_values)))
         for yi, y in enumerate(y_values):
             for xi, x in enumerate(x_values):
-                matrix[yi, xi] = data.get((x, y), 0.0)
+                matrix[yi, xi] = data.get((x, y), np.nan)
 
         fig, ax = plt.subplots(figsize=self.config.figsize)
 
@@ -100,7 +99,9 @@ class LatencyHeatmap:
             for yi in range(len(y_values)):
                 for xi in range(len(x_values)):
                     val = matrix[yi, xi]
-                    color = "white" if val > matrix.mean() else "black"
+                    if not np.isfinite(val):
+                        continue
+                    color = "white" if val > np.nanmean(matrix) else "black"
                     ax.text(xi, yi, f"{val:.1f}",
                            ha="center", va="center", color=color, fontsize=8)
 

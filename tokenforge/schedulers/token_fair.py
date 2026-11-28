@@ -35,7 +35,16 @@ class TokenFairScheduler(BaseScheduler):
         max_tokens_in_batch: int = 4096,
     ):
         super().__init__(max_batch_size, max_tokens_in_batch)
-        self._min_vruntime: float = 0.0  # Minimum virtual runtime
+        self._initial_vruntime: dict[str, float] = {}
+
+    def add_requests(self, requests):
+        floor = min((self._vruntime(r) for r in [*self._active.values(), *self._waiting]), default=0.0)
+        self._initial_vruntime.update((r.request_id, floor) for r in requests)
+        super().add_requests(requests)
+
+    def mark_completed(self, request_id):
+        super().mark_completed(request_id)
+        self._initial_vruntime.pop(request_id, None)
 
     def _vruntime(self, req: SchedulerRequest) -> float:
         """
@@ -45,19 +54,14 @@ class TokenFairScheduler(BaseScheduler):
         so they get more tokens overall.
         """
         weight = max(1, req.priority + 1)  # priority 0 → weight 1, etc.
-        return req.tokens_allocated / weight
+        return self._initial_vruntime.get(req.request_id, 0.0) + req.tokens_allocated / weight
 
     def schedule(self) -> ScheduledBatch:
         batch = ScheduledBatch()
 
         # Evict completed
-        self._evict_completed()
-
-        # Set new requests' vruntime to the current minimum
-        # so they don't get unfair advantage over existing requests
-        for req in self._waiting:
-            if req.tokens_allocated == 0:
-                req.tokens_allocated = int(self._min_vruntime)
+        for rid in self._evict_completed():
+            self._initial_vruntime.pop(rid, None)
 
         # Combine all candidates, sort by vruntime (fewest tokens first)
         all_candidates = list(self._active.values()) + list(self._waiting)
@@ -80,12 +84,6 @@ class TokenFairScheduler(BaseScheduler):
                 new_waiting.append(req)
 
         self._waiting = new_waiting
-
-        # Update minimum vruntime
-        if self._active:
-            self._min_vruntime = min(
-                self._vruntime(r) for r in self._active.values()
-            )
 
         return batch
 

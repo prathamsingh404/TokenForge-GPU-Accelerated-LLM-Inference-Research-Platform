@@ -44,9 +44,13 @@ def layernorm_kernel(
     tl.store(out_row_start_ptr + col_offsets, y, mask=mask)
 
 def layernorm_triton(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor, eps: float = 1e-5) -> torch.Tensor:
-    x_2d = x.view(-1, x.shape[-1])
+    x_2d = x.contiguous().view(-1, x.shape[-1])
     n_rows, n_cols = x_2d.shape
     
+    if weight.shape != (n_cols,) or bias.shape != (n_cols,) or weight.device != x.device or bias.device != x.device:
+        raise ValueError("Affine vectors must match the input feature dimension and device")
+    weight = weight.contiguous()
+    bias = bias.contiguous()
     BLOCK_SIZE = triton.next_power_of_2(n_cols)
     y_2d = torch.empty_like(x_2d)
     

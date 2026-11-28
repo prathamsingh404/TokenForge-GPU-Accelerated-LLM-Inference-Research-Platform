@@ -2,7 +2,7 @@
 """
 GPU saturation point finder.
 
-Binary-searches for the batch size where throughput stops scaling
+Sweeps powers of two for the batch size where throughput stops scaling
 linearly — the "knee" of the throughput curve. Beyond this point,
 larger batches give diminishing returns or cause OOM.
 """
@@ -55,10 +55,12 @@ def find_saturation_point(
 
     throughput_curve = []
     prev_throughput = 0
-    saturation_bs = 1
+    saturation_bs = None
+    last_tested = None
 
     bs = 1
     while bs <= max_batch_size:
+        last_tested = bs
         try:
             batcher = StaticBatcher(model, tokenizer, batch_size=bs)
             prompts = SAMPLE_PROMPTS[:bs]
@@ -107,7 +109,7 @@ def find_saturation_point(
 
     result = {
         "saturation_batch_size": saturation_bs,
-        "max_tested": bs,
+        "max_tested": last_tested,
         "throughput_curve": throughput_curve,
     }
 

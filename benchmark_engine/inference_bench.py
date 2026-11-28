@@ -7,12 +7,13 @@ and end-to-end latency for full generation runs. This is the
 primary benchmark that most users care about.
 """
 
-import time
+from pathlib import Path
 from typing import Optional
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from core.generation import generated_rows, timed_generate
 from core.config import get_config
 from core.metrics import TimingResult
 from benchmark_engine.runner import BenchmarkRunner
@@ -22,15 +23,16 @@ def load_model_and_tokenizer(
     model_name: str,
     dtype: torch.dtype = torch.float16,
     device: str = "cuda",
+    revision: Optional[str] = None,
 ):
     """Load a model and tokenizer with the given precision."""
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
     model = AutoModelForCausalLM.from_pretrained(
         model_name,
-        torch_dtype=dtype,
+        dtype=dtype, revision=revision,
         device_map=device,
     )
     model.eval()
@@ -51,56 +53,25 @@ def make_inference_fn(
     """
     device = next(model.parameters()).device
 
-    inputs = tokenizer(
-        [prompt] * batch_size,
-        return_tensors="pt",
-        padding=True,
-        truncation=True,
-        max_length=512,
-    ).to(device)
-
+    if batch_size < 1 or max_new_tokens < 1 or not prompt.strip():
+        raise ValueError("Provide a nonempty prompt, positive batch size and positive token budget")
+    inputs = tokenizer([prompt] * batch_size, return_tensors="pt", padding=True).to(device)
     input_length = inputs["input_ids"].shape[1]
+    limit = getattr(model.config, "max_position_embeddings", None)
+    if limit and input_length + max_new_tokens > limit:
+        raise ValueError(f"Prompt plus generation budget exceeds model context {limit}")
+    input_count = int(inputs["attention_mask"].sum().item())
 
     def run_iteration() -> TimingResult:
-        torch.cuda.synchronize()
-
-        # Start timing
-        start = time.perf_counter()
-
-        # First-token timing: generate just 1 token
-        with torch.no_grad():
-            first_out = model.generate(
-                **inputs,
-                max_new_tokens=1,
-                do_sample=False,
-            )
-
-        torch.cuda.synchronize()
-        ttft = time.perf_counter() - start
-
-        # Full generation
-        gen_start = time.perf_counter()
-        with torch.no_grad():
-            outputs = model.generate(
-                **inputs,
-                max_new_tokens=max_new_tokens,
-                do_sample=False,
-            )
-        torch.cuda.synchronize()
-        total_time = time.perf_counter() - gen_start
-
-        # Count generated tokens (subtract input length)
-        total_new_tokens = sum(
-            (outputs[i] != tokenizer.pad_token_id).sum().item() - input_length
-            for i in range(outputs.shape[0])
+        outputs, total_time, ttft = timed_generate(
+            model, inputs, max_new_tokens=max_new_tokens,
+            do_sample=False, pad_token_id=tokenizer.pad_token_id,
         )
-        total_new_tokens = max(total_new_tokens, 1)
-
+        rows = generated_rows(outputs, input_length, model.generation_config.eos_token_id)
         return TimingResult(
-            total_time_s=total_time,
-            tokens_generated=total_new_tokens,
-            time_to_first_token_s=ttft,
-            input_tokens=input_length * batch_size,
+            total_time_s=total_time, time_to_first_token_s=ttft,
+            tokens_generated=sum(map(len, rows)), input_tokens=input_count,
+            output_token_ids=rows,
         )
 
     return run_iteration
@@ -114,6 +85,9 @@ def run_inference_benchmark(
     num_runs: int = 10,
     warmup: int = 3,
     quantization: str = "fp16",
+    revision: Optional[str] = None,
+    output_dir: Optional[Path] = None,
+    save_to_db: bool = True,
 ):
     """
     Run a full inference benchmark with GPU monitoring.
@@ -123,15 +97,11 @@ def run_inference_benchmark(
     cfg = get_config()
     model_name = model_name or cfg.models.medium_model
 
-    # Determine dtype
-    dtype_map = {
-        "fp32": torch.float32,
-        "fp16": torch.float16,
-        "bf16": torch.bfloat16,
-    }
-    dtype = dtype_map.get(quantization, torch.float16)
-
-    model, tokenizer = load_model_and_tokenizer(model_name, dtype=dtype)
+    from tokenforge.model import TokenForgeModel
+    if num_runs < 1 or warmup < 0:
+        raise ValueError("Timed runs must be positive and warmup nonnegative")
+    loaded = TokenForgeModel.load(model_name, quantization=quantization, device="cuda", revision=revision)
+    model, tokenizer = loaded.model, loaded.tokenizer
     inference_fn = make_inference_fn(
         model, tokenizer, prompt,
         max_new_tokens=max_new_tokens,
@@ -150,6 +120,13 @@ def run_inference_benchmark(
         benchmark_fn=inference_fn,
         batch_size=batch_size,
         quantization=quantization,
+        save_to_db=save_to_db, output_dir=output_dir,
+        extra_params={
+            "prompt": prompt, "max_new_tokens": max_new_tokens,
+            "revision": getattr(model.config, "_commit_hash", None) or revision,
+            "backend": "transformers.generate", "do_sample": False,
+            "observed_dtype": str(model.dtype),
+        },
     )
 
     # Cleanup

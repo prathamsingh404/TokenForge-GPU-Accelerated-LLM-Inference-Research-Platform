@@ -3,7 +3,7 @@
 KV cache memory analysis.
 
 Measures actual GPU memory consumption of the KV cache as sequence
-length grows. Reveals the quadratic memory scaling that makes
+length grows. Reveals the linear dense KV storage scaling that makes
 long-context inference challenging.
 """
 
@@ -15,7 +15,7 @@ from rich.console import Console
 from rich.table import Table
 
 from core.config import get_config
-from kv_cache.cache_manager import estimate_kv_cache_size
+from kv_cache.cache_manager import estimate_kv_cache_size, tensor_payload_bytes
 
 console = Console()
 
@@ -53,21 +53,20 @@ def measure_cache_memory_growth(
     for seq_len in sequence_lengths:
         # Create input of target length
         dummy_ids = torch.randint(
-            100, 30000, (1, seq_len), device="cuda"
+            0, model.config.vocab_size, (1, seq_len), device="cuda"
         )
 
         torch.cuda.reset_peak_memory_stats()
 
         with torch.no_grad():
             outputs = model(dummy_ids, use_cache=True)
-            _ = outputs.past_key_values  # Force cache materialization
+            cache_mb = tensor_payload_bytes(outputs.past_key_values) / (1024 ** 2)
 
         torch.cuda.synchronize()
         peak_mb = torch.cuda.max_memory_allocated() / (1024 ** 2)
-        cache_mb = peak_mb - baseline_mb
 
         # Theoretical prediction
-        est = estimate_kv_cache_size(model_name, max_seq_len=seq_len)
+        est = estimate_kv_cache_size(model.config, max_seq_len=seq_len)
 
         results.append({
             "seq_len": seq_len,

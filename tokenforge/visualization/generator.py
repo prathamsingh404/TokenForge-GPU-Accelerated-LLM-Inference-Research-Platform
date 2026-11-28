@@ -26,45 +26,14 @@ from tokenforge.visualization.cache_utilization import CacheUtilizationPlot, Cac
 from tokenforge.visualization.scheduler_timeline import SchedulerTimeline
 
 
-def get_gpu_specs():
-    """Detect GPU specs or fallback to professional reference defaults."""
-    import pynvml
-    try:
-        pynvml.nvmlInit()
-        handle = pynvml.nvmlDeviceGetHandleByIndex(0)
-        name = pynvml.nvmlDeviceGetName(handle)
-        
-        # Estimate theoretical performance based on model name
-        name_lower = name.lower()
-        if "4090" in name_lower:
-            return {"name": name, "tflops": 82.6, "bandwidth": 1008.0}
-        elif "4080" in name_lower:
-            return {"name": name, "tflops": 48.7, "bandwidth": 716.8}
-        elif "3090" in name_lower:
-            return {"name": name, "tflops": 35.6, "bandwidth": 936.0}
-        elif "3080" in name_lower:
-            return {"name": name, "tflops": 29.8, "bandwidth": 760.0}
-        elif "a100" in name_lower:
-            return {"name": name, "tflops": 19.5, "bandwidth": 1555.0}
-        elif "h100" in name_lower:
-            return {"name": name, "tflops": 67.0, "bandwidth": 3350.0}
-        elif "t4" in name_lower:
-            return {"name": name, "tflops": 8.1, "bandwidth": 320.0}
-        
-        # General NVIDIA GPU defaults
-        return {"name": name, "tflops": 25.0, "bandwidth": 600.0}
-    except Exception:
-        return {"name": "Hardware Simulator Engine", "tflops": 30.0, "bandwidth": 800.0}
-
-
 def generate_all_visualizations(model_name="gpt2", output_dir=None):
-    """Generate all 4 plots using realistic metrics matched to the current model."""
+    """Render illustrative charts with explicitly synthetic values and assumptions."""
     if output_dir is None:
-        output_dir = PROJECT_ROOT / "reports"
+        output_dir = PROJECT_ROOT / "reports" / "examples"
     
     os.makedirs(output_dir, exist_ok=True)
     
-    specs = get_gpu_specs()
+    specs = {"tflops": 30.0, "bandwidth": 800.0}  # Hypothetical GPU
     
     # ---------------------------------------------------------
     # 1. Roofline Analysis
@@ -83,6 +52,7 @@ def generate_all_visualizations(model_name="gpt2", output_dir=None):
     
     roofline.render_matplotlib(
         kernels=kernels,
+        title="Synthetic example | Roofline",
         output_path=os.path.join(output_dir, "roofline.png"),
         figsize=(10, 6)
     )
@@ -91,6 +61,7 @@ def generate_all_visualizations(model_name="gpt2", output_dir=None):
     # 2. Performance Parameter Heatmap (Batch Size x Seq Len)
     # ---------------------------------------------------------
     heatmap = ThroughputHeatmap()
+    heatmap.config.title = "Synthetic example | Throughput heatmap"
     
     batch_sizes = [1, 2, 4, 8, 16, 32]
     seq_lengths = [128, 256, 512, 1024, 2048]
@@ -150,6 +121,7 @@ def generate_all_visualizations(model_name="gpt2", output_dir=None):
         ))
         
     cache_plot.render_matplotlib(
+        title="Synthetic example | Cache utilization",
         output_path=os.path.join(output_dir, "cache_utilization.png"),
         figsize=(10, 5)
     )
@@ -179,11 +151,12 @@ def generate_all_visualizations(model_name="gpt2", output_dir=None):
         
     timeline.render_matplotlib(
         output_path=os.path.join(output_dir, "scheduler_timeline.png"),
+        title="Synthetic example | Scheduler timeline",
         max_requests=8,
         figsize=(10, 5)
     )
     
-    print(f"Successfully generated all visualizations for {model_name} in {output_dir}")
+    print(f"Synthetic example plots saved in {output_dir}")
 
 
 if __name__ == "__main__":

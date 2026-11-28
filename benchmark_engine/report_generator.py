@@ -37,7 +37,7 @@ def generate_phase_report(phase: str, output_dir: Optional[Path] = None) -> dict
         report = {
             "phase": phase,
             "generated_at": datetime.now().isoformat(),
-            "gpu": cfg.hardware.gpu_name,
+            "report_generator_gpu": cfg.hardware.gpu_name,
             "experiment_count": len(experiments),
             "experiments": [],
         }
@@ -50,6 +50,7 @@ def generate_phase_report(phase: str, output_dir: Optional[Path] = None) -> dict
                 "id": exp["id"],
                 "name": exp["name"],
                 "model": exp["model_name"],
+                "provenance": json.loads(exp["extra_params"]) if exp["extra_params"] else None,
                 "batch_size": exp["batch_size"],
                 "quantization": exp["quantization"],
                 "metrics": {m["metric_name"]: m["metric_value"] for m in metrics},

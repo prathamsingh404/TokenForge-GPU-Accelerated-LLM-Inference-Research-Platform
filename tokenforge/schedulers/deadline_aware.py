@@ -44,12 +44,8 @@ class DeadlineAwareScheduler(BaseScheduler):
         Near-deadline requests: small positive values
         No deadline: infinity (scheduled last)
         """
-        remaining = req.deadline_remaining_ms
-        if remaining is None:
-            # Use default deadline
-            elapsed_ms = (time.monotonic() - req.arrival_time) * 1000
-            return self.default_deadline_ms - elapsed_ms
-        return remaining
+        deadline_ms = self.default_deadline_ms if req.deadline_ms is None else req.deadline_ms
+        return req.arrival_time + deadline_ms / 1000
 
     def schedule(self) -> ScheduledBatch:
         batch = ScheduledBatch()
@@ -83,7 +79,7 @@ class DeadlineAwareScheduler(BaseScheduler):
     def get_overdue_count(self) -> int:
         """Count how many active requests have missed their deadline."""
         return sum(
-            1 for req in self._active.values() if req.is_overdue
+            1 for req in self._active.values() if self._deadline_key(req) <= self.clock()
         )
 
     def get_stats(self) -> dict:
@@ -102,6 +98,6 @@ class DeadlineAwareScheduler(BaseScheduler):
             )
             stats["deadline_achievement_rate"] = met / len(completed_with_deadline)
         else:
-            stats["deadline_achievement_rate"] = 1.0
+            stats["deadline_achievement_rate"] = None
 
         return stats

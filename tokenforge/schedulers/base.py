@@ -57,13 +57,13 @@ class SchedulerRequest:
 
     @property
     def ttft(self) -> Optional[float]:
-        if self.first_token_time and self.arrival_time:
+        if self.first_token_time is not None:
             return self.first_token_time - self.arrival_time
         return None
 
     @property
     def total_latency(self) -> Optional[float]:
-        if self.completion_time and self.arrival_time:
+        if self.completion_time is not None:
             return self.completion_time - self.arrival_time
         return None
 
@@ -122,6 +122,9 @@ class BaseScheduler(ABC):
     """
 
     def __init__(self, max_batch_size: int = 8, max_tokens_in_batch: int = 4096):
+        if max_batch_size < 1 or max_tokens_in_batch < 1:
+            raise ValueError("Batch limits must be positive")
+        self.clock = time.monotonic
         self.max_batch_size = max_batch_size
         self.max_tokens_in_batch = max_tokens_in_batch
         self._active: dict[str, SchedulerRequest] = {}
@@ -151,7 +154,7 @@ class BaseScheduler(ABC):
         if request_id in self._active:
             req = self._active[request_id]
             if req.generated_tokens == 0:
-                req.first_token_time = time.monotonic()
+                req.first_token_time = self.clock()
             req.generated_tokens += 1
             req.tokens_allocated += 1
             req.status = RequestStatus.DECODING
@@ -161,7 +164,7 @@ class BaseScheduler(ABC):
         if request_id in self._active:
             req = self._active.pop(request_id)
             req.status = RequestStatus.COMPLETED
-            req.completion_time = time.monotonic()
+            req.completion_time = self.clock()
             self._completed.append(req)
 
     def _evict_completed(self) -> list[str]:
@@ -172,7 +175,7 @@ class BaseScheduler(ABC):
                 completed_ids.append(rid)
             elif req.generated_tokens >= req.max_new_tokens:
                 req.status = RequestStatus.COMPLETED
-                req.completion_time = time.monotonic()
+                req.completion_time = self.clock()
                 completed_ids.append(rid)
 
         for rid in completed_ids:
@@ -201,7 +204,6 @@ class BaseScheduler(ABC):
         """Aggregate statistics for the scheduler's completed requests."""
         ttfts = [r.ttft for r in self._completed if r.ttft is not None]
         latencies = [r.total_latency for r in self._completed if r.total_latency is not None]
-        waits = [r.wait_time for r in self._completed]
         tokens = [r.generated_tokens for r in self._completed]
 
         def safe_avg(vals):

@@ -1,6 +1,6 @@
 # Core ML
 torch>=2.11.0
-transformers>=5.0.0
+transformers>=5.6,<6
 accelerate>=1.0.0
 tokenizers>=0.21.0
 
@@ -8,7 +8,7 @@ tokenizers>=0.21.0
 bitsandbytes>=0.45.0
 
 # GPU monitoring
-pynvml>=12.0.0
+nvidia-ml-py>=12.0.0
 
 # API server
 fastapi>=0.115.0

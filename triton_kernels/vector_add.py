@@ -35,6 +35,9 @@ def add_kernel(
 
 def add_triton(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
     # We need to preallocate the output.
+    if x.shape != y.shape or x.device != y.device or x.dtype != y.dtype:
+        raise ValueError("Vector operands must have matching shape, dtype and device")
+    x, y = x.contiguous(), y.contiguous()
     output = torch.empty_like(x)
     assert x.is_cuda and y.is_cuda and output.is_cuda
     n_elements = output.numel()

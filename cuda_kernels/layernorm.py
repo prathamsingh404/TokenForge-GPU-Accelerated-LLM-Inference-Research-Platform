@@ -5,8 +5,7 @@ LayerNorm CUDA kernel.
 Implements layer normalization, used at every transformer block:
     LN(x) = (x - mean) / sqrt(var + eps) * gamma + beta
 
-Uses Welford's online algorithm for numerically stable
-single-pass computation of mean and variance.
+Uses two parallel reductions for population mean and variance.
 """
 
 import torch
@@ -16,8 +15,9 @@ from torch.utils.cpp_extension import load_inline
 CUDA_SOURCE = r"""
 #include <torch/extension.h>
 #include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
 
-// Welford's online algorithm for computing mean and variance in one pass.
 // Each block normalizes one row (one token in the sequence).
 __global__ void layernorm_kernel(
     const float* __restrict__ input,
@@ -40,40 +40,6 @@ __global__ void layernorm_kernel(
     const float* row_in = input + row * cols;
     float* row_out = output + row * cols;
 
-    // Welford's: accumulate mean and M2 (sum of squared deviations)
-    float local_mean = 0.0f;
-    float local_m2 = 0.0f;
-    int local_count = 0;
-
-    for (int i = tid; i < cols; i += blockDim.x) {
-        float val = row_in[i];
-        local_count++;
-        float delta = val - local_mean;
-        local_mean += delta / local_count;
-        local_m2 += delta * (val - local_mean);
-    }
-
-    // Store partial results
-    s_mean[tid] = local_mean;
-    s_var[tid] = local_m2;
-    __syncthreads();
-
-    // Parallel reduction to combine Welford accumulators
-    // Simplified: just do mean/variance of partial means/vars
-    // (exact parallel Welford is more complex, this is sufficient for demonstration)
-    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
-        if (tid < stride) {
-            s_mean[tid] = (s_mean[tid] + s_mean[tid + stride]) * 0.5f;
-            s_var[tid] += s_var[tid + stride];
-        }
-        __syncthreads();
-    }
-
-    // Recompute exact mean and variance for this row
-    // (parallel reduction of Welford is tricky; use two-pass for correctness)
-    __syncthreads();
-
-    // Pass 1: exact mean
     float sum = 0.0f;
     for (int i = tid; i < cols; i += blockDim.x) {
         sum += row_in[i];
@@ -119,6 +85,9 @@ torch::Tensor layernorm_cuda(
     float eps
 ) {
     TORCH_CHECK(input.dim() == 2, "Input must be 2D");
+    TORCH_CHECK(input.numel() > 0 && gamma.dim() == 1 && beta.dim() == 1 &&
+                gamma.numel() == input.size(1) && beta.numel() == input.size(1),
+                "Require a nonempty matrix and matching affine vectors");
     int rows = input.size(0);
     int cols = input.size(1);
 
@@ -130,7 +99,7 @@ torch::Tensor layernorm_cuda(
 
     int shared_mem = 2 * threads * sizeof(float);
 
-    layernorm_kernel<<<rows, threads, shared_mem>>>(
+    layernorm_kernel<<<rows, threads, shared_mem, c10::cuda::getCurrentCUDAStream()>>>(
         input.data_ptr<float>(),
         gamma.data_ptr<float>(),
         beta.data_ptr<float>(),
@@ -138,6 +107,7 @@ torch::Tensor layernorm_cuda(
         rows, cols, eps
     );
 
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
     return output;
 }
 """
@@ -170,7 +140,7 @@ def layernorm(
     """Custom CUDA LayerNorm."""
     mod = _get_module()
     return mod.layernorm_cuda(
-        x.float().cuda(), gamma.float().cuda(), beta.float().cuda(), eps
+        x.float().cuda().contiguous(), gamma.float().cuda().contiguous(), beta.float().cuda().contiguous(), eps
     )
 
 

@@ -12,6 +12,8 @@ Good draft models are:
 - Reasonably aligned with the target's distribution
 """
 
+import math
+
 import torch
 from typing import Optional
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -59,6 +61,8 @@ class DraftModel:
             draft_probs: shape (num_candidates, vocab_size) — probability
                          distributions at each draft position
         """
+        if not math.isfinite(temperature) or temperature < 0 or num_candidates < 1:
+            raise ValueError("Provide a finite nonnegative temperature and a positive candidate count")
         current = input_ids.clone()
         candidate_tokens = []
         draft_probs = []
@@ -67,12 +71,12 @@ class DraftModel:
             outputs = self.model(current)
             logits = outputs.logits[:, -1, :]
 
-            if temperature > 0:
-                probs = torch.softmax(logits / temperature, dim=-1)
+            if temperature == 0:
+                next_token = logits.argmax(dim=-1, keepdim=True)
+                probs = torch.zeros_like(logits, dtype=torch.float32).scatter_(1, next_token, 1)
             else:
-                probs = torch.softmax(logits, dim=-1)
-
-            next_token = torch.argmax(probs, dim=-1, keepdim=True)
+                probs = torch.softmax(logits.float() / temperature, dim=-1)
+                next_token = torch.multinomial(probs, 1)
             candidate_tokens.append(next_token)
             draft_probs.append(probs.squeeze(0))
 

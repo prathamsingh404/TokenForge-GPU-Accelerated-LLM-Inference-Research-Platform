@@ -62,7 +62,7 @@ def softmax_kernel(
 def softmax_triton(x: torch.Tensor) -> torch.Tensor:
     """Apply softmax along the last dimension using Triton."""
     # We need a 2D tensor for the kernel, so we flatten everything except the last dim
-    x_2d = x.view(-1, x.shape[-1])
+    x_2d = x.contiguous().view(-1, x.shape[-1])
     n_rows, n_cols = x_2d.shape
 
     # The block size must be a power of two greater than or equal to n_cols

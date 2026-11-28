@@ -134,8 +134,8 @@ def detect_architecture(
     )
 
     hidden_size = getattr(config, "hidden_size", 768)
-    intermediate_size = getattr(config, "intermediate_size", hidden_size * 4)
-    head_dim = hidden_size // num_attention_heads if num_attention_heads > 0 else 64
+    intermediate_size = getattr(config, "intermediate_size", None) or hidden_size * 4
+    head_dim = getattr(config, "head_dim", None) or (hidden_size // num_attention_heads)
 
     max_position_embeddings = getattr(config, "max_position_embeddings", 2048)
     vocab_size = getattr(config, "vocab_size", 32000)

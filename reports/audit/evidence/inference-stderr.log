@@ -1,0 +1,52 @@
+TokenForge Loading EleutherAI/gpt-neo-125m
+  Family: gpt_neo
+  Layers: 12
+  Attention heads: 12 (KV heads: 12)
+  Hidden size: 768
+  Context length: 2048
+  Quantization: fp16
+
+Loading weights:   0%|          | 0/160 [00:00<?, ?it/s]
+Loading weights:  64%|██████▍   | 102/160 [00:00<00:00, 900.36it/s]
+Loading weights: 100%|██████████| 160/160 [00:00<00:00, 904.22it/s]
+[transformers] GPTNeoForCausalLM LOAD REPORT from: EleutherAI/gpt-neo-125m
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+  VRAM used: 287 MB
+  ✓ Model loaded
+
+
+============================================================
+Benchmark: inference-fp16-bs1
+Phase: inference
+Model: EleutherAI/gpt-neo-125m
+Batch Size: 1
+Quantization: fp16
+============================================================
+
+Warming up (2 runs)...
+  Running 5 timed iterations...
+         Benchmark Results         
+┌────────────────────┬────────────┐
+│ Metric             │      Value │
+├────────────────────┼────────────┤
+│ Throughput (avg)   │ 34.0 tok/s │
+│ Throughput (peak)  │ 38.5 tok/s │
+│ E2E Latency (mean) │   0.2371 s │
+│ E2E Latency (p95)  │   0.2666 s │
+│ E2E Latency (p99)  │   0.2708 s │
+│ TTFT (mean)        │   0.0363 s │
+│ TTFT (p95)         │   0.0448 s │
+│ GPU Util (avg)     │       6.5% │
+│ VRAM Peak          │    1084 MB │
+│ Power (avg)        │     18.5 W │
+│ Temp (max)         │       53°C │
+│ Runs               │          5 │
+└────────────────────┴────────────┘
+Experiment a69f783c97ce saved to database
+Saved to experiments\audit\inference-fp16-bs1_1795876778797330000.json

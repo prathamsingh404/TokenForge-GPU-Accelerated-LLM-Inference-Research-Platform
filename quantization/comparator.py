@@ -139,7 +139,7 @@ def _print_comparison(results: list[BenchmarkResult]):
 
     table.add_row(
         "Power (avg W)",
-        *[f"{r.gpu_summary.avg_power_w:.1f}" for r in results],
+        *[f"{r.gpu_summary.avg_power_w:.1f}" if r.gpu_summary.avg_power_w is not None else "unavailable" for r in results],
     )
 
     console.print(table)

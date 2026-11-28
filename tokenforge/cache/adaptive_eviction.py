@@ -64,6 +64,11 @@ class AdaptiveEvictionCache:
         recent_window: int = 256,
         device: str = "cuda",
     ):
+        if min(num_layers, num_heads, head_dim, max_seq_len, budget) < 1 or budget > max_seq_len:
+            raise ValueError("Cache dimensions must be positive and capacity must cover budget")
+        if policy in (EvictionPolicy.STREAMING, EvictionPolicy.HEAVY_HITTER):
+            if min(sink_tokens, recent_window) < 0 or sink_tokens + recent_window > budget:
+                raise ValueError("Reserved sink and recent windows must fit the eviction budget")
         self.num_layers = num_layers
         self.num_heads = num_heads
         self.head_dim = head_dim
@@ -77,7 +82,7 @@ class AdaptiveEvictionCache:
         # Importance scores: cumulative attention received by each position
         self._importance: Optional[torch.Tensor] = None  # [layers, seq_len]
         self._cache: Optional[list[tuple[torch.Tensor, torch.Tensor]]] = None
-        self._current_len = 0
+        self._lengths = [0] * self.num_layers
         self._stats = EvictionStats()
 
     def allocate(self):
@@ -94,7 +99,26 @@ class AdaptiveEvictionCache:
             self.num_layers, self.max_seq_len,
             device=self.device,
         )
-        self._current_len = 0
+        self._lengths = [0] * self.num_layers
+        self._stats = EvictionStats()
+
+    @torch.no_grad()
+    def update(self, layer_idx: int, new_k: torch.Tensor, new_v: torch.Tensor):
+        """Append one batch of K/V positions to this layer, then score and evict explicitly."""
+        if self._cache is None:
+            raise RuntimeError("Call allocate() before update")
+        if not 0 <= layer_idx < self.num_layers:
+            raise IndexError("Invalid layer index")
+        if new_k.ndim != 4 or new_k.shape != new_v.shape or new_k.shape[:2] != (1, self.num_heads) or new_k.shape[-1] != self.head_dim:
+            raise ValueError("Expected matching [1, heads, tokens, head_dim] tensors")
+        start = self._lengths[layer_idx]
+        end = start + new_k.shape[2]
+        if end > self.max_seq_len:
+            raise ValueError("Physical cache capacity exceeded")
+        k, v = self._cache[layer_idx]
+        k[:, :, start:end, :].copy_(new_k)
+        v[:, :, start:end, :].copy_(new_v)
+        self._lengths[layer_idx] = end
 
     def update_importance(
         self,
@@ -117,7 +141,7 @@ class AdaptiveEvictionCache:
         # Sum attention received across heads and query positions
         # Shape: [kv_len]
         attn_received = attention_weights.sum(dim=(0, 1, 2))
-        kv_len = min(attn_received.shape[0], self._current_len)
+        kv_len = min(attn_received.shape[0], self._lengths[layer_idx])
         self._importance[layer_idx, :kv_len] += attn_received[:kv_len]
 
     def maybe_evict(self, layer_idx: int) -> bool:
@@ -126,7 +150,7 @@ class AdaptiveEvictionCache:
 
         Returns True if eviction occurred.
         """
-        if self._current_len <= self.budget:
+        if self._lengths[layer_idx] <= self.budget:
             return False
 
         if self.policy == EvictionPolicy.HEAVY_HITTER:
@@ -142,16 +166,17 @@ class AdaptiveEvictionCache:
 
     def _evict_heavy_hitter(self, layer_idx: int):
         """Keep the top-budget tokens by importance (H2O strategy)."""
-        scores = self._importance[layer_idx, :self._current_len]
+        scores = self._importance[layer_idx, :self._lengths[layer_idx]]
 
         # Always keep sink tokens (first N) and recent window (last M)
-        keep_mask = torch.zeros(self._current_len, dtype=torch.bool, device=self.device)
+        keep_mask = torch.zeros(self._lengths[layer_idx], dtype=torch.bool, device=self.device)
         keep_mask[:self.sink_tokens] = True
-        keep_mask[-self.recent_window:] = True
+        if self.recent_window:
+            keep_mask[-self.recent_window:] = True
 
         # For the middle section, keep highest-importance tokens
         middle_start = self.sink_tokens
-        middle_end = self._current_len - self.recent_window
+        middle_end = self._lengths[layer_idx] - self.recent_window
         if middle_end > middle_start:
             middle_budget = self.budget - self.sink_tokens - self.recent_window
             if middle_budget > 0:
@@ -165,24 +190,25 @@ class AdaptiveEvictionCache:
 
     def _evict_streaming(self, layer_idx: int):
         """StreamingLLM: keep first N (sinks) + last M (recent)."""
-        keep_mask = torch.zeros(self._current_len, dtype=torch.bool, device=self.device)
+        keep_mask = torch.zeros(self._lengths[layer_idx], dtype=torch.bool, device=self.device)
         keep_mask[:self.sink_tokens] = True
-        keep_mask[-self.recent_window:] = True
+        if self.recent_window:
+            keep_mask[-self.recent_window:] = True
         self._apply_eviction_mask(layer_idx, keep_mask)
 
     def _evict_by_attention(self, layer_idx: int):
         """Evict tokens with lowest cumulative attention score."""
-        scores = self._importance[layer_idx, :self._current_len]
+        scores = self._importance[layer_idx, :self._lengths[layer_idx]]
         _, keep_indices = scores.topk(self.budget)
         keep_indices, _ = keep_indices.sort()
 
-        keep_mask = torch.zeros(self._current_len, dtype=torch.bool, device=self.device)
+        keep_mask = torch.zeros(self._lengths[layer_idx], dtype=torch.bool, device=self.device)
         keep_mask[keep_indices] = True
         self._apply_eviction_mask(layer_idx, keep_mask)
 
     def _evict_lru(self, layer_idx: int):
         """Simple: keep the most recent tokens."""
-        keep_mask = torch.zeros(self._current_len, dtype=torch.bool, device=self.device)
+        keep_mask = torch.zeros(self._lengths[layer_idx], dtype=torch.bool, device=self.device)
         keep_mask[-self.budget:] = True
         self._apply_eviction_mask(layer_idx, keep_mask)
 
@@ -192,13 +218,13 @@ class AdaptiveEvictionCache:
             return
 
         k, v = self._cache[layer_idx]
-        kept_k = k[:, :, keep_mask, :]
-        kept_v = v[:, :, keep_mask, :]
+        kept_k = k[:, :, :len(keep_mask), :][:, :, keep_mask, :]
+        kept_v = v[:, :, :len(keep_mask), :][:, :, keep_mask, :]
 
         new_len = kept_k.shape[2]
 
         # Track stats
-        evicted_count = self._current_len - new_len
+        evicted_count = self._lengths[layer_idx] - new_len
         self._stats.total_evictions += evicted_count
         self._stats.entries_retained = new_len
 
@@ -209,27 +235,27 @@ class AdaptiveEvictionCache:
         v[:, :, :new_len, :] = kept_v
 
         # Compact importance scores
-        kept_importance = self._importance[layer_idx, keep_mask]
+        kept_importance = self._importance[layer_idx, :len(keep_mask)][keep_mask]
         self._importance[layer_idx].zero_()
         self._importance[layer_idx, :new_len] = kept_importance
 
-        self._current_len = new_len
+        self._lengths[layer_idx] = new_len
 
     def get_cache(self, layer_idx: int) -> Optional[tuple[torch.Tensor, torch.Tensor]]:
         """Get the current cache state for a layer."""
-        if self._cache is None or self._current_len == 0:
+        if self._cache is None or self._lengths[layer_idx] == 0:
             return None
         k, v = self._cache[layer_idx]
-        return k[:, :, :self._current_len, :], v[:, :, :self._current_len, :]
+        return k[:, :, :self._lengths[layer_idx], :], v[:, :, :self._lengths[layer_idx], :]
 
     def get_stats(self) -> EvictionStats:
-        self._stats.total_entries = self._current_len * self.num_layers
+        self._stats.total_entries = sum(self._lengths)
         return self._stats
 
     def free(self):
         self._cache = None
         self._importance = None
-        self._current_len = 0
+        self._lengths = [0] * self.num_layers
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 

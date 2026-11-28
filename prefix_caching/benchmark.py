@@ -49,6 +49,8 @@ def run_prefix_caching_benchmark(
     """
     cfg = get_config()
     model_name = model_name or cfg.models.small_model
+    if not 1 <= num_queries <= len(USER_QUERIES):
+        raise ValueError("num_queries must select at least one available query")
     queries = USER_QUERIES[:num_queries]
 
     console.print(f"\n[bold magenta]{'='*60}[/]")
@@ -64,9 +66,11 @@ def run_prefix_caching_benchmark(
     )
 
     no_cache_times = []
+    reference_outputs = []
     for i, query in enumerate(queries):
         prompt = SYSTEM_PREFIX + query
-        _, stats = engine_no_cache.generate(prompt, max_new_tokens=max_new_tokens)
+        text, stats = engine_no_cache.generate(prompt, max_new_tokens=max_new_tokens)
+        reference_outputs.append(text)
         no_cache_times.append(stats["total_time_s"])
         console.print(
             f"  Query {i+1}: {stats['total_time_s']:.3f}s "
@@ -81,10 +85,25 @@ def run_prefix_caching_benchmark(
         model_name=model_name, max_cache_entries=50
     )
 
+    # Tokenization boundaries can change when a suffix is appended.
+    # Cache only the longest token-exact prefix within the public system prompt.
+    shared = engine_cached.tokenizer.encode(SYSTEM_PREFIX)
+    for query in queries:
+        tokens = engine_cached.tokenizer.encode(SYSTEM_PREFIX + query)
+        shared = shared[:next((i for i, (a, b) in enumerate(zip(shared, tokens)) if a != b),
+                              min(len(shared), len(tokens)))]
+    engine_cached._sync()
+    start = time.perf_counter()
+    if shared:
+        engine_cached.prime(shared)
+    engine_cached._sync()
+    priming_time = time.perf_counter() - start
     cached_times = []
     for i, query in enumerate(queries):
         prompt = SYSTEM_PREFIX + query
-        _, stats = engine_cached.generate(prompt, max_new_tokens=max_new_tokens)
+        text, stats = engine_cached.generate(prompt, max_new_tokens=max_new_tokens)
+        if text != reference_outputs[i]:
+            raise RuntimeError("Cached generation disagrees with uncached reference")
         cached_times.append(stats["total_time_s"])
         hit = "HIT" if stats["cache_hit"] else "MISS"
         console.print(
@@ -100,20 +119,14 @@ def run_prefix_caching_benchmark(
     avg_cached = sum(cached_times) / len(cached_times)
     speedup = avg_no_cache / max(avg_cached, 1e-9)
 
-    # First query is always a miss, so compare subsequent queries
-    subsequent_no_cache = sum(no_cache_times[1:]) / max(len(no_cache_times) - 1, 1)
-    subsequent_cached = sum(cached_times[1:]) / max(len(cached_times) - 1, 1)
-    subsequent_speedup = subsequent_no_cache / max(subsequent_cached, 1e-9)
-
     table = Table(title="\nPrefix Caching Results")
     table.add_column("Metric", style="cyan")
     table.add_column("No Cache", justify="right", style="green")
     table.add_column("Cached", justify="right", style="yellow")
 
     table.add_row("Avg Time (all)", f"{avg_no_cache:.3f}s", f"{avg_cached:.3f}s")
-    table.add_row("Avg Time (cached)", f"{subsequent_no_cache:.3f}s", f"{subsequent_cached:.3f}s")
-    table.add_row("Speedup (cached)", "1.00x", f"{subsequent_speedup:.2f}x")
-    table.add_row("Total Time", f"{sum(no_cache_times):.2f}s", f"{sum(cached_times):.2f}s")
+    table.add_row("Priming time", "0 s", f"{priming_time:.3f}s")
+    table.add_row("Total with priming", f"{sum(no_cache_times):.2f}s", f"{sum(cached_times)+priming_time:.2f}s")
     table.add_row("Cache Hit Rate", "—", f"{cache_stats['hit_rate']:.1%}")
     table.add_row("Cache Entries", "—", str(cache_stats["entries"]))
 
@@ -123,6 +136,8 @@ def run_prefix_caching_benchmark(
         "avg_no_cache": avg_no_cache,
         "avg_cached": avg_cached,
         "speedup": speedup,
+        "priming_time_s": priming_time,
+        "speedup_including_priming": sum(no_cache_times) / (sum(cached_times) + priming_time),
         "cache_stats": cache_stats,
     }
 

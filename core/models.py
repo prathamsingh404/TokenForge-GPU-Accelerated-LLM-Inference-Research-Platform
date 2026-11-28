@@ -54,8 +54,8 @@ class GPUSnapshotResponse(BaseModel):
     vram_used_mb: float
     vram_total_mb: float
     temperature_c: float
-    power_draw_w: float
-    clock_mhz: float = 0.0
+    power_draw_w: Optional[float]
+    clock_mhz: Optional[float] = None
     recorded_at: str
 
 
@@ -80,8 +80,8 @@ class GPULiveResponse(BaseModel):
     vram_used_mb: float
     vram_total_mb: float
     temperature_c: float
-    power_draw_w: float
-    clock_mhz: float
+    power_draw_w: Optional[float]
+    clock_mhz: Optional[float]
     gpu_name: str
 
 

@@ -1,16 +1,7 @@
-# Speculative Decoding
+# Speculative decoding
 
-Autoregressive decoding is heavily memory-bandwidth bound. For an LLM to generate one token, it must load its entire multi-gigabyte weight matrix from HBM into the SM registers. 
+For one prompt and a shared token vocabulary, the draft model proposes up to K tokens autoregressively. A target-model forward on the prompt followed by those candidates evaluates all candidate positions and a possible extra token.
 
-Speculative Decoding breaks this bottleneck by guessing tokens in advance.
+With positive temperature, write p and q for the target and draft categorical distributions given the same accepted prefix. Draw the proposal x from q. Accept it with probability min(1, p(x)/q(x)). Upon rejection draw a correction from the normalized positive part of p−q and end the verification block. If all proposals are accepted, draw a bonus token from the target's final distribution. This preserves the target distribution in exact arithmetic. Separate random draws generally produce different texts. With zero temperature, verify the target's greedy choice token by token, ending a block at the first mismatch. Both modes stop at EOS or the request budget.
 
-## The Draft & Verify Loop
-1. **Draft Phase**: A small, lightning-fast model (the "Draft Model") autoregressively generates $K$ tokens. Because the model is tiny, this is very fast.
-2. **Verify Phase**: The large, accurate model (the "Target Model") processes all $K$ drafted tokens in a *single forward pass*. Since the Target model processes them in parallel, it only loads its weights once.
-3. **Acceptance**: We compare the Target Model's output distribution against the Draft Model's distribution using Rejection Sampling. If the draft matches the target's prediction, the token is accepted. 
-4. Upon the first rejection, the sequence is corrected by sampling from the modified target distribution, and the draft loop restarts.
-
-This provides mathematically identical outputs to the Target model, but at 2x-3x the speed.
-
-
-<!-- TokenForge Platform -->
+The draft and target recompute their full input contexts in this implementation. The time cost includes a series of draft forwards and a target forward in every block. A high acceptance rate alone cannot establish a speedup. See the [algorithm audit](audit/algorithms.md) for regression and GPU controls.

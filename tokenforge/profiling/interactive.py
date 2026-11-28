@@ -3,6 +3,8 @@ Interactive HTML profiling reports using PyTorch Profiler traces.
 Generates an HTML report that includes kernel-level execution times.
 """
 
+from html import escape
+import math
 import json
 from pathlib import Path
 from typing import Optional
@@ -18,25 +20,25 @@ def generate_html_report(trace_json_path: str, output_html_path: str, title: str
     if not trace_path.exists():
         raise FileNotFoundError(f"Trace file not found: {trace_json_path}")
 
-    with open(trace_path, 'r') as f:
+    with open(trace_path, 'r', encoding='utf-8') as f:
         trace_data = json.load(f)
         
     # The trace JSON usually has 'traceEvents' list.
-    events = trace_data.get('traceEvents', trace_data)
+    events = trace_data.get('traceEvents') if isinstance(trace_data, dict) else trace_data
     if not isinstance(events, list):
-        events = []
+        raise ValueError("Expected a Chrome trace event list")
 
     # Filter out CUDA kernels and CPU ops
-    kernels = [e for e in events if e.get('cat') == 'Kernel']
+    kernels = [e for e in events if isinstance(e, dict) and str(e.get('cat')).lower() == 'kernel'
+               and isinstance(e.get('dur'), (int, float)) and math.isfinite(e['dur']) and e['dur'] >= 0]
     
     # Sort kernels by duration
-    for k in kernels:
-        k['dur'] = k.get('dur', 0)
     kernels.sort(key=lambda x: x['dur'], reverse=True)
     
     top_kernels = kernels[:50]  # Top 50 longest kernels
 
     # Build HTML
+    title = escape(title)
     html_content = f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -76,10 +78,10 @@ def generate_html_report(trace_json_path: str, output_html_path: str, title: str
         if len(name) > 80:
             name = name[:77] + "..."
         dur = k['dur']
-        bar_width = max(1, int((dur / max_dur) * 100))
+        bar_width = max(1, int((dur / max_dur) * 100)) if max_dur else 0
         html_content += f"""
                 <tr>
-                    <td>{name}</td>
+                    <td>{escape(name)}</td>
                     <td>{dur}</td>
                     <td><div class="dur-bar" style="width: {bar_width}%;"></div></td>
                 </tr>
@@ -93,7 +95,7 @@ def generate_html_report(trace_json_path: str, output_html_path: str, title: str
     """
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, 'w') as f:
+    with open(out_path, 'w', encoding='utf-8') as f:
         f.write(html_content)
 
     return str(out_path)

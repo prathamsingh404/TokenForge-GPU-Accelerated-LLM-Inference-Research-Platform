@@ -1,0 +1,58 @@
+{
+  "experiment_name": "inference-fp16-bs1",
+  "model_name": "EleutherAI/gpt-neo-125m",
+  "phase": "inference",
+  "avg_tokens_per_sec": 27.15893652515548,
+  "peak_tokens_per_sec": 28.639918889448374,
+  "end_to_end_latency": {
+    "mean": 0.29544085000816267,
+    "median": 0.29544085000816267,
+    "p50": 0.27933040002244525,
+    "p90": 0.27933040002244525,
+    "p95": 0.27933040002244525,
+    "p99": 0.27933040002244525,
+    "std": 0.022783616865735015,
+    "min": 0.27933040002244525,
+    "max": 0.3115512999938801
+  },
+  "ttft": {
+    "mean": 0.049513150021084584,
+    "median": 0.049513150021084584,
+    "p50": 0.04948880002484657,
+    "p90": 0.04948880002484657,
+    "p95": 0.04948880002484657,
+    "p99": 0.04948880002484657,
+    "std": 3.443609492353549e-05,
+    "min": 0.04948880002484657,
+    "max": 0.0495375000173226
+  },
+  "time_per_output_token": null,
+  "gpu_summary": {
+    "avg_util": 5.714285714285714,
+    "max_util": 11.0,
+    "avg_vram_mb": 972.7873883928571,
+    "peak_vram_mb": 973.64453125,
+    "avg_temperature": 50.142857142857146,
+    "max_temperature": 51.0,
+    "avg_power_w": 14.670857142857143,
+    "max_power_w": 20.748,
+    "sample_count": 7,
+    "energy_joules": 9.327423504662875,
+    "snapshots": "[7 samples]"
+  },
+  "total_energy_joules": 0.0,
+  "joules_per_token": 0.0,
+  "tokens_per_watt": 0.0,
+  "queue_wait_time": null,
+  "request_completion_distribution": null,
+  "environment": null,
+  "batch_size": 1,
+  "quantization": "fp16",
+  "sequence_length": 0,
+  "num_runs": 2,
+  "extra": {
+    "batch_size": 1,
+    "quantization": "fp16",
+    "sequence_length": 0
+  }
+}

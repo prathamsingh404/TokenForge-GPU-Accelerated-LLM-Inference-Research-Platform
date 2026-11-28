@@ -24,11 +24,12 @@ class CacheStats:
     current_seq_len: int
     dtype: str
     bytes_per_entry: int
+    batch_size: int = 1
 
     @property
     def total_entries(self) -> int:
         # 2 for K and V, across all layers and heads
-        return 2 * self.num_layers * self.num_heads * self.max_seq_len * self.head_dim
+        return 2 * self.batch_size * self.num_layers * self.num_heads * self.max_seq_len * self.head_dim
 
     @property
     def total_bytes(self) -> int:
@@ -36,8 +37,7 @@ class CacheStats:
 
     @property
     def used_bytes(self) -> int:
-        ratio = self.current_seq_len / max(self.max_seq_len, 1)
-        return int(self.total_bytes * ratio)
+        return 2 * self.batch_size * self.num_layers * self.num_heads * self.current_seq_len * self.head_dim * self.bytes_per_entry
 
     @property
     def total_mb(self) -> float:
@@ -67,6 +67,8 @@ class KVCacheManager:
         dtype: torch.dtype = torch.float16,
         device: str = "cuda",
     ):
+        if min(num_layers, num_heads, head_dim, max_seq_len, max_batch_size) <= 0:
+            raise ValueError("KV cache dimensions must be positive")
         self.num_layers = num_layers
         self.num_heads = num_heads
         self.head_dim = head_dim
@@ -119,12 +121,19 @@ class KVCacheManager:
         if self._cache is None:
             raise RuntimeError("Cache not allocated. Call allocate() first.")
 
-        for layer_idx, (new_k, new_v) in enumerate(new_cache):
-            seq_len = new_k.shape[2]
-            self._cache[layer_idx][0][:, :, :seq_len, :] = new_k
-            self._cache[layer_idx][1][:, :, :seq_len, :] = new_v
-
-        self._current_len = new_cache[0][0].shape[2]
+        if len(new_cache) != self.num_layers or not new_cache:
+            raise ValueError("Cache update must supply every layer")
+        seq_len = new_cache[0][0].shape[2]
+        expected = (self.max_batch_size, self.num_heads, seq_len, self.head_dim)
+        if seq_len > self.max_seq_len or any(
+            t.shape != expected or t.dtype != self.dtype or t.device != self._cache[0][0].device
+            for k, v in new_cache for t in (k, v)
+        ):
+            raise ValueError("KV cache shape, capacity, device or dtype mismatch")
+        for (key, value), (new_key, new_value) in zip(self._cache, new_cache):
+            key[:, :, :seq_len].copy_(new_key)
+            value[:, :, :seq_len].copy_(new_value)
+        self._current_len = seq_len
 
     def get_stats(self) -> CacheStats:
         bytes_per = torch.tensor([], dtype=self.dtype).element_size()
@@ -136,6 +145,7 @@ class KVCacheManager:
             current_seq_len=self._current_len,
             dtype=str(self.dtype),
             bytes_per_entry=bytes_per,
+            batch_size=self.max_batch_size,
         )
 
     def __enter__(self):
@@ -165,7 +175,7 @@ def estimate_kv_cache_size(
 
     num_layers = config.num_hidden_layers
     num_heads = getattr(config, "num_key_value_heads", config.num_attention_heads)
-    head_dim = config.hidden_size // config.num_attention_heads
+    head_dim = getattr(config, "head_dim", None) or config.hidden_size // config.num_attention_heads
     bytes_per = torch.tensor([], dtype=dtype).element_size()
 
     # 2 tensors (K, V) × layers × batch × heads × seq × dim × bytes
@@ -181,3 +191,12 @@ def estimate_kv_cache_size(
         "head_dim": head_dim,
         "max_seq_len": max_seq_len,
     }
+
+
+def tensor_payload_bytes(kv) -> int:
+    """Logical K and V payload bytes of a dense Transformers cache."""
+    if hasattr(kv, "layers"):
+        tensors = (t for layer in kv.layers for t in (layer.keys, layer.values))
+    else:
+        tensors = (t for pair in kv for t in pair)
+    return sum(t.numel() * t.element_size() for t in tensors)

@@ -12,13 +12,13 @@ The speedup comes from replacing K autoregressive steps of the
 target model with 1 draft generation + 1 verification pass.
 """
 
+import math
 import time
 from typing import Optional
 
 import torch
 from rich.console import Console
 
-from core.config import get_config
 from speculative_decoding.draft_model import DraftModel
 from speculative_decoding.verifier import TargetVerifier
 
@@ -36,13 +36,16 @@ class SpeculativeDecoder:
         target_model_name: Optional[str] = None,
         num_speculative_tokens: int = 5,
     ):
-        cfg = get_config()
+        if num_speculative_tokens < 1:
+            raise ValueError("num_speculative_tokens must be positive")
 
         self.num_speculative = num_speculative_tokens
         self.draft = DraftModel(model_name=draft_model_name)
         self.target = TargetVerifier(model_name=target_model_name)
 
-        # They should ideally share a tokenizer
+        if (self.draft.tokenizer.get_vocab() != self.target.tokenizer.get_vocab()
+                or self.draft.model.config.vocab_size != self.target.model.config.vocab_size):
+            raise ValueError("Speculative decoding requires identical draft and target token IDs and vocabulary sizes")
         self.tokenizer = self.target.tokenizer
 
         self._total_draft_tokens = 0
@@ -67,11 +70,18 @@ class SpeculativeDecoder:
             output_text: The generated text
             stats: Dictionary with performance statistics
         """
+        if max_new_tokens < 0 or not math.isfinite(temperature) or temperature < 0:
+            raise ValueError("Provide a nonnegative token limit and finite nonnegative temperature")
         input_ids = self.tokenizer.encode(prompt, return_tensors="pt")
         input_ids = input_ids.to(self.draft.device)
         prompt_len = input_ids.shape[1]
 
+        if prompt_len == 0:
+            raise ValueError("The prompt must encode at least one token")
+        eos = self.target.model.generation_config.eos_token_id
+        eos_ids = set(eos if isinstance(eos, (list, tuple)) else [eos])
         current_ids = input_ids.clone()
+        proposed = accepted = 0
         generated = 0
         draft_calls = 0
         verify_calls = 0
@@ -97,8 +107,15 @@ class SpeculativeDecoder:
             )
             verify_calls += 1
 
-            self._total_draft_tokens += K
-            self._total_accepted += min(num_accepted, K)
+            proposed += K
+            accepted_tokens = accepted_tokens[:, :remaining]
+            stop = False
+            for i, token in enumerate(accepted_tokens[0].tolist()):
+                if token in eos_ids:
+                    accepted_tokens = accepted_tokens[:, :i + 1]
+                    stop = True
+                    break
+            accepted += min(num_accepted, accepted_tokens.shape[1])
 
             # Append accepted tokens
             current_ids = torch.cat([current_ids, accepted_tokens], dim=1)
@@ -107,6 +124,11 @@ class SpeculativeDecoder:
             if first_token_time is None:
                 first_token_time = time.perf_counter()
 
+            if stop:
+                break
+
+        self._total_draft_tokens += proposed
+        self._total_accepted += accepted
         total_time = time.perf_counter() - start_time
 
         output_text = self.tokenizer.decode(
@@ -119,7 +141,7 @@ class SpeculativeDecoder:
             "tokens_per_sec": generated / max(total_time, 1e-9),
             "draft_calls": draft_calls,
             "verify_calls": verify_calls,
-            "acceptance_rate": self.acceptance_rate,
+            "acceptance_rate": accepted / proposed if proposed else 0.0,
             "ttft_s": (first_token_time - start_time) if first_token_time else None,
             "speculative_tokens": self.num_speculative,
         }

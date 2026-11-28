@@ -1,15 +1,11 @@
-# KV Cache Mechanics
+# Dense key/value cache
 
-During autoregressive generation, a transformer predicts the $N+1$ token by attending to all previous $N$ tokens. Recomputing the Key (K) and Value (V) projections for the entire sequence at every step yields $O(N^2)$ complexity per token.
+A causal transformer's attention layer stores keys and values for past tokens so the next decode step can reuse them. For uniform full-attention layers, the logical payload is
 
-## The Caching Solution
-By storing the K and V tensors for previous tokens, we only compute K and V for the *newest* token, resulting in $O(N)$ complexity.
+$$M = 2LBH_{kv}TDs.$$
 
-## Memory Fragmentation
-Naively appending to a PyTorch tensor dynamically reallocates memory. Over thousands of tokens across large batch sizes, this fragments the GPU VRAM, causing Out-Of-Memory (OOM) errors even when sufficient total memory exists.
+Here (L) counts layers, (B) counts sequences, (H_{kv}) counts key/value heads, (T) counts cached positions, (D) counts features per head, and (s) measures bytes per scalar. The factor of two accounts for keys and values. Sliding-window layers, offloaded caches, quantization metadata, and padding can change physical storage. CUDA allocator high-water marks also include model weights, temporary tensors and outputs.
 
-## PagedAttention (vLLM style)
-Our `KVCacheManager` implements a simplified PagedAttention. It pre-allocates a continuous memory block divided into pages (e.g., 16 tokens per page). Logical tokens are mapped to physical pages via a block table, eliminating external fragmentation entirely.
+At fixed architecture and batch size, computing all dense causal attention scores for a prefix costs quadratic work in its length. Querying existing keys with one new token costs linear attention work at that step. Dense cache storage grows linearly with length.
 
-
-<!-- TokenForge Platform -->
+The standalone KVCacheManager reserves one dense K and V tensor per layer with a fixed sequence capacity. Its update method accepts full per-layer states. The model-generation experiment uses Transformers' own past_key_values. Paged allocation would require a block allocator, per-request block tables, and model-side attention that consumes those tables. Those components are absent here.

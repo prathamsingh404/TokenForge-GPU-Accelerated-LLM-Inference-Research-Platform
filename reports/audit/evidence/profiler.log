@@ -1,0 +1,62 @@
+
+TokenForge Profiler — depth: kernel
+
+
+CUDA Profiler: EleutherAI/gpt-neo-125m
+
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+
+Loading weights:   0%|          | 0/160 [00:00<?, ?it/s]
+Loading weights:  84%|████████▍ | 134/160 [00:00<00:00, 1326.07it/s]
+Loading weights: 100%|██████████| 160/160 [00:00<00:00, 949.99it/s] 
+[transformers] GPTNeoForCausalLM LOAD REPORT from: EleutherAI/gpt-neo-125m
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+[transformers] Setting `pad_token_id` to `eos_token_id`:50256 for open-end generation.
+USDT:2026-11-28 20:10:29 31608:10952 C:\actions-runner\_work\pytorch\pytorch\third_party\kineto\libkineto\src\SyncActivityProfilerHandler.cpp:52] profiler_start
+[transformers] Setting `pad_token_id` to `eos_token_id`:50256 for open-end generation.
+USDT:2026-11-28 20:10:29 31608:10952 C:\actions-runner\_work\pytorch\pytorch\third_party\kineto\libkineto\src\SyncActivityProfilerHandler.cpp:59] profiler_stop
+                           Top CUDA Kernels by Time                            
+┌───────────────────────────────┬────────────────┬─────────┬───────┬──────────┐
+│ Kernel                        │ CUDA Time (ms) │ % Total │ Calls │ Avg (μs) │
+├───────────────────────────────┼────────────────┼─────────┼───────┼──────────┤
+│ _ZN8internal5gemvx6kernelIii… │           1.69 │   26.1% │    40 │     42.3 │
+│ _ZN8internal5gemvx6kernelIii… │           1.23 │   19.0% │   144 │      8.6 │
+│ _ZN7cutlass7Kernel2I66cutlas… │           1.23 │   19.0% │    96 │     12.8 │
+│ _ZN2at6native53_GLOBAL__N__e… │           0.45 │    7.0% │   100 │      4.5 │
+│ _ZN2at6native27unrolled_elem… │           0.21 │    3.2% │   100 │      2.1 │
+│ _ZN7cutlass7Kernel2I66cutlas… │           0.20 │    3.1% │    12 │     16.8 │
+│ _ZN2at6native29vectorized_el… │           0.13 │    2.0% │   148 │      0.9 │
+│ _ZN2at6native29vectorized_el… │           0.12 │    1.9% │   144 │      0.8 │
+│ _ZN8internal5gemvx6kernelIii… │           0.11 │    1.8% │    36 │      3.2 │
+│ _ZN2at6native18elementwise_k… │           0.10 │    1.6% │    48 │      2.2 │
+│ _ZN2at6native18elementwise_k… │           0.09 │    1.4% │    48 │      1.9 │
+│ _ZN2at6native40_GLOBAL__N__2… │           0.08 │    1.2% │    72 │      1.1 │
+│ _ZN8internal5gemvx6kernelIii… │           0.07 │    1.1% │    36 │      2.0 │
+│ _ZN43_GLOBAL__N__bcfaaeff_10… │           0.07 │    1.1% │    48 │      1.4 │
+│ _ZN2at6native13reduce_kernel… │           0.06 │    0.9% │     4 │     14.9 │
+│ _ZN2at6native29vectorized_el… │           0.05 │    0.8% │    48 │      1.0 │
+│ _ZN2at6native29vectorized_el… │           0.05 │    0.8% │    48 │      1.0 │
+│ _ZN2at6native29vectorized_el… │           0.05 │    0.7% │    48 │      1.0 │
+│ _ZN2at6native29vectorized_el… │           0.04 │    0.7% │    48 │      0.9 │
+│ _ZN2at6native40_GLOBAL__N__2… │           0.04 │    0.6% │    24 │      1.7 │
+└───────────────────────────────┴────────────────┴─────────┴───────┴──────────┘
+
+Trace saved to: experiments\audit\traces\trace_gpt-neo-125m_d132f2a60022
+Open in chrome://tracing or TensorBoard
+       Kernel Category Breakdown        
+┌────────────────┬───────────┬─────────┐
+│ Category       │ Time (ms) │ % Total │
+├────────────────┼───────────┼─────────┤
+│ Attention/GEMM │      4.58 │   70.6% │
+│ Elementwise    │      1.08 │   16.7% │
+│ LayerNorm      │      0.45 │    7.0% │
+│ Memory         │      0.19 │    2.9% │
+│ Other          │      0.11 │    1.8% │
+│ Softmax        │      0.07 │    1.1% │
+└────────────────┴───────────┴─────────┘

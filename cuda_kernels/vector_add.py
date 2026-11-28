@@ -19,6 +19,8 @@ from torch.utils.cpp_extension import load_inline
 CUDA_SOURCE = """
 #include <torch/extension.h>
 #include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
 
 __global__ void vector_add_kernel(
     const float* __restrict__ a,
@@ -43,13 +45,14 @@ torch::Tensor vector_add_cuda(torch::Tensor a, torch::Tensor b) {
     const int threads = 256;
     const int blocks = (n + threads - 1) / threads;
 
-    vector_add_kernel<<<blocks, threads>>>(
+    vector_add_kernel<<<blocks, threads, 0, c10::cuda::getCurrentCUDAStream()>>>(
         a.data_ptr<float>(),
         b.data_ptr<float>(),
         c.data_ptr<float>(),
         n
     );
 
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
     return c;
 }
 """
@@ -77,7 +80,7 @@ def _get_module():
 def vector_add(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     """Add two vectors using a custom CUDA kernel."""
     mod = _get_module()
-    return mod.vector_add_cuda(a.float().cuda(), b.float().cuda())
+    return mod.vector_add_cuda(a.float().cuda().contiguous(), b.float().cuda().contiguous())
 
 
 def benchmark_vector_add(sizes: list[int] = None, num_runs: int = 100):

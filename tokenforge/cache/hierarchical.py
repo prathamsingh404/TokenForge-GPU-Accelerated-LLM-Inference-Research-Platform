@@ -1,5 +1,5 @@
 """
-Hierarchical KV cache with GPU → CPU → Disk tiering.
+Hierarchical KV cache with device → CPU tiering.
 
 Implements automatic offloading of less-frequently-accessed KV states
 to lower-cost memory tiers. Enables serving models with context
@@ -8,12 +8,12 @@ lengths exceeding GPU VRAM capacity.
 Tier hierarchy:
     Tier 0: GPU HBM (fastest, most expensive, limited capacity)
     Tier 1: CPU DRAM (10-50x slower, much larger capacity)
-    Tier 2: NVMe SSD (100-1000x slower, virtually unlimited)
 
 Prefetching: Predictive prefetch of layers likely needed in the
 next decode step, overlapping data transfer with computation.
 """
 
+import math
 import time
 import threading
 from dataclasses import dataclass
@@ -46,7 +46,7 @@ class TierStats:
 
 class HierarchicalKVCache:
     """
-    Multi-tier KV cache: GPU → CPU RAM → (optional) disk.
+    Multi-tier KV cache: device → CPU RAM.
 
     Automatically manages data placement across memory tiers based
     on access frequency and recency. Supports asynchronous prefetching
@@ -71,6 +71,10 @@ class HierarchicalKVCache:
         prefetch_layers: int = 2,
         device: str = "cuda",
     ):
+        if enable_disk:
+            raise NotImplementedError("Disk storage is unavailable in the two-tier cache")
+        if any(not math.isfinite(size) or size < 0 for size in (gpu_budget_mb, cpu_budget_mb)):
+            raise ValueError("Tier budgets must be finite and nonnegative")
         self.num_layers = num_layers
         self.num_heads = num_heads
         self.head_dim = head_dim
@@ -94,7 +98,7 @@ class HierarchicalKVCache:
         self._cpu_stats = TierStats("CPU", cpu_budget_mb, 0.0)
 
         # Prefetch thread
-        self._prefetch_lock = threading.Lock()
+        self._lock = threading.RLock()
         self._prefetched: set[str] = set()
 
     def _cache_key(self, layer_idx: int, seq_start: int = 0) -> str:
@@ -120,18 +124,29 @@ class HierarchicalKVCache:
         key = self._cache_key(layer_idx)
         entry_mb = self._entry_size_mb(k) + self._entry_size_mb(v)
 
-        # Try GPU first
-        while self._gpu_used_mb + entry_mb > self.gpu_budget_mb and self._gpu_cache:
-            self._evict_gpu_to_cpu()
+        place_on_device = entry_mb <= self.gpu_budget_mb
+        if not place_on_device and (force_gpu or entry_mb > self.cpu_budget_mb):
+            raise ValueError("Entry exceeds the requested cache capacity")
+        device = self.device if place_on_device else "cpu"
+        k_copy, v_copy = [tensor.detach().to(device, copy=True).contiguous() for tensor in (k, v)]
+        with self._lock:
+            for cache, stat in ((self._gpu_cache, self._gpu_stats), (self._cpu_cache, self._cpu_stats)):
+                if key in cache:
+                    old_k, old_v = cache.pop(key)
+                    stat.used_mb -= self._entry_size_mb(old_k) + self._entry_size_mb(old_v)
+            self._gpu_used_mb = self._gpu_stats.used_mb
+            self._cpu_used_mb = self._cpu_stats.used_mb
+            if place_on_device:
+                self._insert_device(key, k_copy, v_copy, entry_mb)
+            else:
+                self._store_cpu(key, k_copy, v_copy)
 
-        if self._gpu_used_mb + entry_mb <= self.gpu_budget_mb:
-            self._gpu_cache[key] = (k.contiguous(), v.contiguous())
-            self._gpu_cache.move_to_end(key)
-            self._gpu_used_mb += entry_mb
-            self._gpu_stats.used_mb = self._gpu_used_mb
-        elif not force_gpu:
-            # Store directly on CPU
-            self._store_cpu(key, k.cpu().contiguous(), v.cpu().contiguous())
+    def _insert_device(self, key, k, v, size):
+        while self._gpu_used_mb + size > self.gpu_budget_mb:
+            self._evict_gpu_to_cpu()
+        self._gpu_cache[key] = (k, v)
+        self._gpu_used_mb += size
+        self._gpu_stats.used_mb = self._gpu_used_mb
 
     def _store_cpu(self, key: str, k: torch.Tensor, v: torch.Tensor):
         """Store on CPU tier, evicting if necessary."""
@@ -160,7 +175,8 @@ class HierarchicalKVCache:
         self._gpu_stats.evictions += 1
 
         # Move to CPU
-        self._store_cpu(key, k.cpu(), v.cpu())
+        if entry_mb <= self.cpu_budget_mb:
+            self._store_cpu(key, k.cpu(), v.cpu())
 
     def get(
         self,
@@ -169,8 +185,12 @@ class HierarchicalKVCache:
         """
         Retrieve KV state, promoting from lower tiers if needed.
 
-        Automatically moves data to GPU if found on CPU or disk.
+        Automatically moves data to GPU if found on CPU.
         """
+        with self._lock:
+            return self._get_locked(layer_idx)
+
+    def _get_locked(self, layer_idx):
         key = self._cache_key(layer_idx)
         start = time.perf_counter()
 
@@ -188,14 +208,18 @@ class HierarchicalKVCache:
 
         # Check CPU
         if key in self._cpu_cache:
-            k_cpu, v_cpu = self._cpu_cache.pop(key)
+            k_cpu, v_cpu = self._cpu_cache[key]
+            self._cpu_cache.move_to_end(key)
             entry_mb = self._entry_size_mb(k_cpu) + self._entry_size_mb(v_cpu)
-            self._cpu_used_mb -= entry_mb
 
             # Promote to GPU
             k_gpu = k_cpu.to(self.device)
             v_gpu = v_cpu.to(self.device)
-            self.store(layer_idx, k_gpu, v_gpu, force_gpu=True)
+            if entry_mb <= self.gpu_budget_mb:
+                self._cpu_cache.pop(key)
+                self._cpu_used_mb -= entry_mb
+                self._cpu_stats.used_mb = self._cpu_used_mb
+                self._insert_device(key, k_gpu, v_gpu, entry_mb)
 
             self._cpu_stats.hits += 1
             elapsed = (time.perf_counter() - start) * 1000
@@ -216,19 +240,25 @@ class HierarchicalKVCache:
         """
         key = self._cache_key(layer_idx)
 
-        if key in self._gpu_cache or key in self._prefetched:
-            return
+        with self._lock:
+            if key not in self._cpu_cache or key in self._prefetched:
+                return
+            k, v = self._cpu_cache[key]
+            if self._entry_size_mb(k) + self._entry_size_mb(v) > self.gpu_budget_mb:
+                return
+            self._prefetched.add(key)
 
-        def _do_prefetch():
-            with self._prefetch_lock:
-                if key in self._cpu_cache:
-                    k_cpu, v_cpu = self._cpu_cache[key]
-                    k_gpu = k_cpu.to(self.device, non_blocking=True)
-                    v_gpu = v_cpu.to(self.device, non_blocking=True)
-                    self._prefetched.add(key)
+        def promote():
+            with self._lock:
+                try:
+                    if key in self._cpu_cache:
+                        self._get_locked(layer_idx)
+                finally:
+                    self._prefetched.discard(key)
 
-        thread = threading.Thread(target=_do_prefetch, daemon=True)
-        thread.start()
+        worker = threading.Thread(target=promote, daemon=True)
+        worker.start()
+        return worker
 
     def prefetch_ahead(self, current_layer: int):
         """Prefetch the next N layers ahead of current computation."""
@@ -262,10 +292,9 @@ class HierarchicalKVCache:
 
     def free(self):
         """Release all cache memory."""
-        self._gpu_cache.clear()
-        self._cpu_cache.clear()
-        self._gpu_used_mb = 0.0
-        self._cpu_used_mb = 0.0
-        self._prefetched.clear()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        with self._lock:
+            self._gpu_cache.clear()
+            self._cpu_cache.clear()
+            self._gpu_used_mb = self._gpu_stats.used_mb = 0.0
+            self._cpu_used_mb = self._cpu_stats.used_mb = 0.0
+            self._prefetched.clear()

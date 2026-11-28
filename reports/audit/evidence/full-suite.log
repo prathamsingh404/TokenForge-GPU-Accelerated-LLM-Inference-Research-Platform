@@ -1,0 +1,16 @@
+........................................                              [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_gpu_inference_algorithms.py: 14 warnings
+  D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\torch\jit\_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/test_triton_kernels.py::TritonKernels::test_attention_ragged_tiles_distinct_strides
+  D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\triton\knobs.py:524: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+    warn_once(FP_FUSION_DEFAULT_WARNING)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+40 passed, 16 warnings, 3 subtests passed in 65.82s (0:01:05)

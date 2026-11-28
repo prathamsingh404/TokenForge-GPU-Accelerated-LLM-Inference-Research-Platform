@@ -43,6 +43,7 @@ class CacheUtilizationPlot:
         self,
         output_path: Optional[str] = None,
         figsize: tuple[int, int] = (12, 6),
+        title: str = "Hierarchical KV Cache Utilization",
     ):
         """Render utilization timeline as a matplotlib plot."""
         try:
@@ -80,7 +81,7 @@ class CacheUtilizationPlot:
 
         ax1.set_xlabel("Time (s)", fontsize=12)
         ax1.set_ylabel("Memory (MB)", fontsize=12)
-        ax1.set_title("Hierarchical KV Cache Utilization", fontsize=14, fontweight="bold")
+        ax1.set_title(title, fontsize=14, fontweight="bold")
         
         # Secondary axis for active requests
         ax2 = ax1.twinx()

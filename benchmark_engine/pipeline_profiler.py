@@ -51,37 +51,26 @@ class LayerTimer:
 
     def attach(self, model):
         """Walk the model and attach timing hooks to key layer types."""
-        layer_types = {
-            "Embedding": (torch.nn.Embedding,),
-            "LayerNorm": (torch.nn.LayerNorm,),
-            "Linear": (torch.nn.Linear,),
-        }
-
-        # Also look for attention and MLP modules by name
+        selected = set()
         for name, module in model.named_modules():
-            label = None
-
-            if "attn" in name.lower() or "attention" in name.lower():
-                if not any(c for c in module.children()):
-                    continue  # Skip leaf modules inside attention
-                label = f"Attention"
-            elif "mlp" in name.lower() or "ffn" in name.lower():
-                if not any(c for c in module.children()):
-                    continue
-                label = f"FFN/MLP"
+            # Measure disjoint modules so inclusive CUDA event intervals add up.
+            ancestors = name.split(".")[:-1]
+            if any(".".join(ancestors[:i+1]) in selected for i in range(len(ancestors))):
+                continue
+            kind = type(module).__name__.lower()
+            if "attention" in kind:
+                category = "Attention"
+            elif "mlp" in kind or "feedforward" in kind:
+                category = "FFN/MLP"
             elif isinstance(module, torch.nn.Embedding):
-                label = "Embedding"
-            elif isinstance(module, torch.nn.LayerNorm):
-                label = "LayerNorm"
-
-            if label:
-                # Use unique names for multiple instances
-                idx = sum(1 for k in self.timings if k.startswith(label))
-                unique_name = f"{label}_{idx}" if idx > 0 else label
-                pre, post = self._make_hook(unique_name)
-                h1 = module.register_forward_pre_hook(pre)
-                h2 = module.register_forward_hook(post)
-                self._hooks.extend([h1, h2])
+                category = "Embedding"
+            elif "norm" in kind:
+                category = "LayerNorm"
+            else:
+                continue
+            selected.add(name)
+            pre, post = self._make_hook(f"{category}_{len(selected)}")
+            self._hooks.extend((module.register_forward_pre_hook(pre), module.register_forward_hook(post)))
 
     def detach(self):
         for h in self._hooks:
@@ -152,7 +141,7 @@ def profile_pipeline(
     for _ in range(num_runs):
         inputs = tokenizer(prompt, return_tensors="pt").to("cuda")
         with torch.no_grad():
-            model.generate(
+            output = model.generate(
                 **inputs,
                 max_new_tokens=max_new_tokens,
                 do_sample=False,
@@ -163,9 +152,9 @@ def profile_pipeline(
     # Measure sampling/decode separately
     decode_times = []
     for _ in range(num_runs):
-        dummy_ids = list(range(100))
+        generated_ids = output[0, inputs["input_ids"].shape[1]:].tolist()
         start = time.perf_counter()
-        tokenizer.decode(dummy_ids, skip_special_tokens=True)
+        tokenizer.decode(generated_ids, skip_special_tokens=True)
         decode_times.append((time.perf_counter() - start) * 1000)
 
     # Build report
@@ -175,13 +164,13 @@ def profile_pipeline(
     table = Table(title="Pipeline Stage Breakdown", show_header=True)
     table.add_column("Stage", style="cyan")
     table.add_column("Total (ms)", justify="right", style="green")
-    table.add_column("% of Model", justify="right", style="yellow")
+    table.add_column("% of timed modules", justify="right", style="yellow")
     table.add_column("Calls", justify="right")
     table.add_column("Avg (ms)", justify="right")
 
     # Add tokenization
     avg_tok = sum(tokenize_times) / len(tokenize_times)
-    table.add_row("Tokenization", f"{avg_tok:.2f}", "—", str(num_runs), f"{avg_tok:.2f}")
+    table.add_row("Tokenization", f"{sum(tokenize_times):.2f}", "—", str(num_runs), f"{avg_tok:.2f}")
 
     # Model stages sorted by time
     for stage, stats in sorted(summary.items(), key=lambda x: -x[1]["total_ms"]):
@@ -196,7 +185,7 @@ def profile_pipeline(
 
     # Add decoding
     avg_dec = sum(decode_times) / len(decode_times)
-    table.add_row("Detokenization", f"{avg_dec:.2f}", "—", str(num_runs), f"{avg_dec:.2f}")
+    table.add_row("Detokenization", f"{sum(decode_times):.2f}", "—", str(num_runs), f"{avg_dec:.2f}")
 
     console.print(table)
 

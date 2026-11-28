@@ -1,0 +1,43 @@
+{
+  "browser": "148.0.7778.96",
+  "layouts": [
+    {
+      "width": 320,
+      "document": 320,
+      "unlabeled": 0
+    },
+    {
+      "width": 375,
+      "document": 375,
+      "unlabeled": 0
+    },
+    {
+      "width": 390,
+      "document": 390,
+      "unlabeled": 0
+    },
+    {
+      "width": 768,
+      "document": 768,
+      "unlabeled": 0
+    },
+    {
+      "width": 1024,
+      "document": 1024,
+      "unlabeled": 0
+    },
+    {
+      "width": 1440,
+      "document": 1440,
+      "unlabeled": 0
+    },
+    {
+      "width": 1920,
+      "document": 1920,
+      "unlabeled": 0
+    }
+  ],
+  "page_errors": [],
+  "output": " the capital of the",
+  "server_ttft_ms": "18327.4"
+}

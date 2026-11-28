@@ -64,17 +64,15 @@ def analyze_cuda_kernels(
     # Separate CUDA kernels from CPU ops
     cuda_kernels = [
         e for e in events
-        if e.cuda_time_total > 0
+        if e.device_type == torch.autograd.DeviceType.CUDA and e.self_device_time_total > 0
     ]
 
     # Sort by time
-    cuda_kernels.sort(key=lambda e: -e.cuda_time_total)
-    total_cuda = sum(e.cuda_time_total for e in cuda_kernels)
+    cuda_kernels.sort(key=lambda e: -e.self_device_time_total)
+    total_cuda = sum(e.self_device_time_total for e in cuda_kernels)
 
-    # Memory analysis
-    total_cuda_mem = sum(
-        e.cuda_memory_usage for e in events if e.cuda_memory_usage > 0
-    )
+    if not cuda_kernels:
+        raise RuntimeError("Profiler recorded no CUDA kernel events. Check CUPTI availability.")
 
     # Display top kernels
     table = Table(title="CUDA Kernel Statistics")
@@ -86,13 +84,13 @@ def analyze_cuda_kernels(
     table.add_column("Input Shape", style="dim", max_width=30)
 
     for evt in cuda_kernels[:15]:
-        pct = (evt.cuda_time_total / total_cuda * 100) if total_cuda > 0 else 0
-        avg_us = evt.cuda_time_total / max(evt.count, 1)
+        pct = (evt.self_device_time_total / total_cuda * 100) if total_cuda > 0 else 0
+        avg_us = evt.self_device_time_total / max(evt.count, 1)
         shapes = str(evt.input_shapes)[:30] if evt.input_shapes else "—"
 
         table.add_row(
             evt.key[:40],
-            f"{evt.cuda_time_total / 1000:.2f}",
+            f"{evt.self_device_time_total / 1000:.2f}",
             f"{pct:.1f}",
             str(evt.count),
             f"{avg_us:.0f}",
@@ -116,8 +114,8 @@ def analyze_cuda_kernels(
         "top_kernels": [
             {
                 "name": e.key,
-                "cuda_ms": e.cuda_time_total / 1000,
-                "pct": (e.cuda_time_total / total_cuda * 100) if total_cuda > 0 else 0,
+                "cuda_ms": e.self_device_time_total / 1000,
+                "pct": (e.self_device_time_total / total_cuda * 100) if total_cuda > 0 else 0,
                 "calls": e.count,
             }
             for e in cuda_kernels[:15]

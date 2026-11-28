@@ -38,13 +38,14 @@ def matmul_kernel(
     accumulator = tl.zeros((BLOCK_SIZE_M, BLOCK_SIZE_N), dtype=tl.float32)
 
     for k in range(0, tl.cdiv(K, BLOCK_SIZE_K)):
-        a = tl.load(a_ptrs, mask=rm[:, None] < M, other=0.0)
-        b = tl.load(b_ptrs, mask=rn[None, :] < N, other=0.0)
+        valid_k = k * BLOCK_SIZE_K + rk < K
+        a = tl.load(a_ptrs, mask=(rm[:, None] < M) & valid_k[None, :], other=0.0)
+        b = tl.load(b_ptrs, mask=(rn[None, :] < N) & valid_k[:, None], other=0.0)
         accumulator += tl.dot(a, b)
         a_ptrs += BLOCK_SIZE_K * stride_ak
         b_ptrs += BLOCK_SIZE_K * stride_bk
 
-    c = accumulator.to(tl.float16)
+    c = accumulator
 
     rm = pid_m * BLOCK_SIZE_M + tl.arange(0, BLOCK_SIZE_M)
     rn = pid_n * BLOCK_SIZE_N + tl.arange(0, BLOCK_SIZE_N)

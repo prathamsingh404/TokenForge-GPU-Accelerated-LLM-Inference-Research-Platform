@@ -1,0 +1,23 @@
+TokenForge Loading EleutherAI/gpt-neo-125m
+  Family: gpt_neo
+  Layers: 12
+  Attention heads: 12 (KV heads: 12)
+  Hidden size: 768
+  Context length: 2048
+  Quantization: fp16
+
+Loading weights:   0%|          | 0/160 [00:00<?, ?it/s]
+Loading weights:  49%|████▉     | 78/160 [00:00<00:00, 776.02it/s]
+Loading weights:  98%|█████████▊| 156/160 [00:00<00:00, 732.70it/s]
+Loading weights: 100%|██████████| 160/160 [00:00<00:00, 510.97it/s]
+[transformers] GPTNeoForCausalLM LOAD REPORT from: EleutherAI/gpt-neo-125m
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+  VRAM used: 287 MB
+  ✓ Model loaded
+

@@ -1,0 +1,3 @@
+[{"width": 320, "passes": 31, "incomplete": 1, "violations": []}, {"width": 1440, "passes": 31, "incomplete": 1, "violations": []}]
+Profile control produced report Trace report ready.
+Unavailable compiler surfaced [cuda_kernels failed, exit 1]

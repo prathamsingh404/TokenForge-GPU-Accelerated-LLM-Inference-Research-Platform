@@ -17,6 +17,8 @@ Metrics tracked:
 """
 
 import time
+import math
+import re
 import statistics
 import json
 import csv
@@ -34,6 +36,7 @@ class TimingResult:
     tokens_generated: int
     time_to_first_token_s: Optional[float] = None
     input_tokens: int = 0
+    output_token_ids: Optional[list[list[int]]] = None
 
 
 @dataclass
@@ -71,9 +74,9 @@ class BenchmarkResult:
     gpu_summary: Optional[GPUMetricsSummary] = None
 
     # energy efficiency
-    total_energy_joules: float = 0.0
-    joules_per_token: float = 0.0
-    tokens_per_watt: float = 0.0
+    total_energy_joules: Optional[float] = None
+    joules_per_token: Optional[float] = None
+    tokens_per_watt: Optional[float] = None
 
     # queue metrics (for workload simulation)
     queue_wait_time: Optional[LatencyStats] = None
@@ -90,11 +93,7 @@ class BenchmarkResult:
     extra: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        d = asdict(self)
-        # Remove snapshot list (too large for JSON)
-        if d.get("gpu_summary") and "snapshots" in d["gpu_summary"]:
-            d["gpu_summary"]["snapshots"] = f"[{d['gpu_summary']['sample_count']} samples]"
-        return d
+        return asdict(self)
 
 
 def compute_latency_stats(values: list[float]) -> LatencyStats:
@@ -106,8 +105,9 @@ def compute_latency_stats(values: list[float]) -> LatencyStats:
     n = len(sorted_vals)
 
     def percentile(p: float) -> float:
-        idx = int(p / 100.0 * (n - 1))
-        return sorted_vals[min(idx, n - 1)]
+        idx = p / 100.0 * (n - 1)
+        lo, hi = math.floor(idx), math.ceil(idx)
+        return sorted_vals[lo] + (idx - lo) * (sorted_vals[hi] - sorted_vals[lo])
 
     return LatencyStats(
         mean=statistics.mean(values),
@@ -156,11 +156,12 @@ def aggregate_timings(
 def save_result_json(result: BenchmarkResult, output_dir: Path) -> Path:
     """Save a benchmark result as JSON."""
     output_dir.mkdir(parents=True, exist_ok=True)
-    ts = int(time.time())
-    filename = f"{result.experiment_name}_{ts}.json"
+    ts = time.time_ns()
+    label = re.sub(r"[^A-Za-z0-9_.-]", "_", result.experiment_name)[:120]
+    filename = f"{label}_{ts}.json"
     path = output_dir / filename
 
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(result.to_dict(), f, indent=2, default=str)
 
     return path
@@ -200,7 +201,7 @@ def save_results_csv(results: list[BenchmarkResult], output_path: Path):
                 "ttft_p95": f"{r.ttft.p95:.4f}" if r.ttft else "",
                 "gpu_avg_util": f"{r.gpu_summary.avg_util:.1f}" if r.gpu_summary else "",
                 "gpu_peak_vram_mb": f"{r.gpu_summary.peak_vram_mb:.0f}" if r.gpu_summary else "",
-                "gpu_avg_power_w": f"{r.gpu_summary.avg_power_w:.1f}" if r.gpu_summary else "",
+                "gpu_avg_power_w": f"{r.gpu_summary.avg_power_w:.1f}" if r.gpu_summary and r.gpu_summary.avg_power_w is not None else "",
                 "num_runs": r.num_runs,
             }
             writer.writerow(row)

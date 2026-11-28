@@ -1,0 +1,26 @@
+  Completed in 3 steps, 6 tokens, 0.09s (65.2 tok/s)
+test_continuous_gathers_each_last_real_position (test_inference_algorithms.AlgorithmTests.test_continuous_gathers_each_last_real_position) ... [transformers] We strongly recommend passing in an `attention_mask` since your input_ids may be padded. See https://huggingface.co/docs/transformers/troubleshooting#incorrect-output-when-padding-tokens-arent-masked.
+ok
+test_corpus_perplexity_against_explicit_cross_entropy (test_inference_algorithms.AlgorithmTests.test_corpus_perplexity_against_explicit_cross_entropy) ... [transformers] `loss_type=None` was set in the config but it is unrecognized. Using the default loss: `ForCausalLMLoss`.
+ok
+test_dense_kv_bytes_and_invalid_update_is_atomic (test_inference_algorithms.AlgorithmTests.test_dense_kv_bytes_and_invalid_update_is_atomic) ... ok
+test_prefix_hit_miss_extension_match_full_recomputation (test_inference_algorithms.AlgorithmTests.test_prefix_hit_miss_extension_match_full_recomputation) ... ok
+test_real_pretrained_cached_generation (test_inference_algorithms.AlgorithmTests.test_real_pretrained_cached_generation) ... [transformers] GPTNeoForCausalLM LOAD REPORT from: C:\Users\prath/.cache/huggingface/hub/models--EleutherAI--gpt-neo-125m/snapshots/21def0189f5705e2521767faed922f1f15e7d7db
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+ok
+test_speculative_greedy_budget_and_rejection (test_inference_algorithms.AlgorithmTests.test_speculative_greedy_budget_and_rejection) ... ok
+test_static_counts_first_eos_and_excludes_trailing_pad (test_inference_algorithms.AlgorithmTests.test_static_counts_first_eos_and_excludes_trailing_pad) ... ok
+test_stochastic_proposal_and_bonus_follow_distribution (test_inference_algorithms.AlgorithmTests.test_stochastic_proposal_and_bonus_follow_distribution) ... ok
+test_trie_eviction_capacity_replacement_and_pruning (test_inference_algorithms.AlgorithmTests.test_trie_eviction_capacity_replacement_and_pruning) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 4.091s
+
+OK
+Pretrained CPU prefix miss and hit both generated ' the end of' for 'Water freezes at'

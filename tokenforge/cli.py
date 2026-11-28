@@ -54,7 +54,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run inference benchmarks with configurable workloads and schedulers",
     )
     bench.add_argument("--model", type=str, default=None,
-                       help="HuggingFace model ID (default: gpt2)")
+                       help="Hugging Face model ID")
+    bench.add_argument("--revision", help="Model repository revision for measured inference")
+    bench.add_argument("--warmup", type=int, default=3, help="Untimed warmup iterations")
     bench.add_argument("--quantization", type=str, default="fp16",
                        choices=["fp32", "fp16", "bf16", "int8", "int4"],
                        help="Precision format (default: fp16)")
@@ -90,7 +92,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Profile model inference at kernel, layer, or pipeline level",
     )
     prof.add_argument("--model", type=str, default=None,
-                      help="HuggingFace model ID (default: gpt2)")
+                      help="Hugging Face model ID")
     prof.add_argument("--depth", type=str, default="pipeline",
                       choices=["pipeline", "layer", "kernel"],
                       help="Profiling depth (default: pipeline)")
@@ -122,14 +124,10 @@ def _build_parser() -> argparse.ArgumentParser:
     # --- serve ---
     serve = subparsers.add_parser(
         "serve",
-        help="Launch the inference server with a loaded model",
+        help="Launch the local inference dashboard and load a model through its API",
     )
-    serve.add_argument("--model", type=str, default=None,
-                       help="HuggingFace model ID")
-    serve.add_argument("--quantization", type=str, default="fp16",
-                       choices=["fp32", "fp16", "bf16", "int8", "int4"])
     serve.add_argument("--port", type=int, default=8000)
-    serve.add_argument("--host", type=str, default="0.0.0.0")
+    serve.add_argument("--host", type=str, default="127.0.0.1")
 
     # --- dashboard ---
     dash = subparsers.add_parser(
@@ -137,7 +135,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Launch the web dashboard",
     )
     dash.add_argument("--port", type=int, default=8000)
-    dash.add_argument("--host", type=str, default="0.0.0.0")
+    dash.add_argument("--host", type=str, default="127.0.0.1")
 
     # --- info ---
     subparsers.add_parser(
@@ -161,76 +159,37 @@ def _get_version() -> str:
 def cmd_benchmark(args):
     """Execute a benchmark run."""
     from rich.console import Console
-    console = Console()
-
-    console.print(f"\n[bold cyan]{'━' * 60}[/]")
-    console.print(f"[bold]TokenForge Benchmark[/]")
-    console.print(f"[bold cyan]{'━' * 60}[/]\n")
-
+    console = Console(stderr=True)
     if args.workload:
-        # Workload simulation mode
-        from tokenforge.workloads.generator import WorkloadConfig
+        from tokenforge.benchmark import Benchmark
+        from tokenforge.workloads.presets import get_preset
+        from core.config import get_config
+        from core.metrics import save_result_json
 
-        presets = {
-            "chatgpt": WorkloadConfig.chatgpt_traffic,
-            "rag": WorkloadConfig.rag_traffic,
-            "coding": WorkloadConfig.coding_assistant,
-            "customer_support": WorkloadConfig.customer_support,
-        }
-
-        workload = presets[args.workload]()
+        workload = get_preset(args.workload)
         workload.duration_seconds = args.duration
         workload.num_users = args.num_users
-
-        console.print(f"[bold]Workload:[/] {args.workload}")
-        console.print(f"[bold]Users:[/] {workload.num_users}")
-        console.print(f"[bold]Duration:[/] {workload.duration_seconds}s")
-        console.print(f"[bold]Arrival:[/] {workload.arrival_pattern}")
-        console.print(f"[bold]Scheduler:[/] {args.scheduler}")
-        console.print(f"[bold]Model:[/] {args.model or 'default'}\n")
-
-        # Generate the workload requests
-        requests = workload.generate_requests()
-        console.print(f"[dim]Generated {len(requests)} simulated requests[/]\n")
-
-        # TODO: Integrate with scheduler framework + engine for full workload run
-        # For now, run individual requests through benchmark engine
-        console.print("[yellow]Full workload simulation coming in Phase 2 integration.[/]")
-        console.print(f"[dim]Workload config: {workload}[/]")
-
+        result = Benchmark(model=args.model or "unspecified").run(
+            workload=workload, duration=args.duration, scheduler=args.scheduler,
+            max_batch_size=args.batch_size,
+        )
+        path = save_result_json(result, Path(args.output) if args.output else get_config().experiments_dir)
+        console.print(f"Scheduler simulation saved to {path}")
     else:
-        # Single-prompt benchmark mode (existing behavior, enhanced)
-        from core.config import get_config
-        cfg = get_config()
-
-        model_name = args.model or cfg.models.medium_model
-        prompt = args.prompt or "Explain the concept of attention mechanisms in transformer architectures."
-
-        console.print(f"[bold]Model:[/] {model_name}")
-        console.print(f"[bold]Quantization:[/] {args.quantization}")
-        console.print(f"[bold]Batch Size:[/] {args.batch_size}")
-        console.print(f"[bold]Runs:[/] {args.num_runs}\n")
-
         from benchmark_engine.inference_bench import run_inference_benchmark
+
+        if args.scheduler != "fifo":
+            raise ValueError("Select --workload to compare scheduler policies")
         result = run_inference_benchmark(
-            model_name=model_name,
-            prompt=prompt,
-            max_new_tokens=args.max_tokens,
-            batch_size=args.batch_size,
-            num_runs=args.num_runs,
-            quantization=args.quantization,
+            model_name=args.model,
+            prompt=args.prompt if args.prompt is not None else "Explain attention mechanisms in transformers.",
+            max_new_tokens=args.max_tokens, batch_size=args.batch_size,
+            num_runs=args.num_runs, warmup=args.warmup, quantization=args.quantization,
+            revision=args.revision, save_to_db=not args.no_db,
+            output_dir=Path(args.output) if args.output else None,
         )
-
-        # Attach environment manifest
-        from tokenforge.environment import EnvironmentManifest
-        manifest = EnvironmentManifest.capture(
-            model_name=model_name,
-            quantization=args.quantization,
-        )
-        console.print(f"\n[dim]Environment manifest captured: {manifest.short_summary()}[/]")
-
-        if args.json_only:
-            print(json.dumps(result.to_dict(), indent=2, default=str))
+    if args.json_only:
+        print(json.dumps(result.to_dict(), indent=2, allow_nan=False))
 
 
 def cmd_profile(args):
@@ -240,6 +199,8 @@ def cmd_profile(args):
 
     console.print(f"\n[bold cyan]TokenForge Profiler[/] — depth: {args.depth}\n")
 
+    if args.output and args.depth != "kernel":
+        raise ValueError("--output selects the kernel trace directory")
     if args.depth == "pipeline":
         from benchmark_engine.pipeline_profiler import profile_pipeline
         profile_pipeline(
@@ -252,6 +213,7 @@ def cmd_profile(args):
     elif args.depth == "kernel":
         from profiling.torch_profiler import profile_inference
         profile_inference(
+            output_dir=Path(args.output) if args.output else None,
             model_name=args.model,
             max_new_tokens=args.max_tokens,
         )
@@ -264,15 +226,8 @@ def cmd_analyze(args):
 
     console.print(f"\n[bold cyan]TokenForge Analyzer[/]\n")
 
-    try:
-        from tokenforge.analyze import run_analysis
-        run_analysis(
-            experiment_id=args.experiment,
-            model_name=args.model,
-        )
-    except ImportError:
-        console.print("[yellow]Analysis module will be available in Phase 4.[/]")
-        console.print("[dim]For now, use 'tokenforge profile' for performance insights.[/]")
+    from tokenforge.analyze import run_analysis
+    run_analysis(experiment_id=args.experiment, model_name=args.model)
 
 
 def cmd_compare(args):
@@ -320,7 +275,7 @@ def cmd_serve(args):
     from rich.console import Console
     console = Console()
     console.print(f"\n[bold cyan]TokenForge Inference Server[/]")
-    console.print(f"[dim]Model: {args.model or 'default'} | Port: {args.port}[/]\n")
+    console.print(f"[dim]Listening on {args.host}:{args.port}[/]\n")
 
     import uvicorn
     from dashboard.app import app
@@ -411,7 +366,7 @@ def main():
             sys.exit(130)
         except Exception as e:
             from rich.console import Console
-            Console().print(f"\n[bold red]Error:[/] {e}")
+            Console(stderr=True).print(f"\n[bold red]Error:[/] {e}")
             raise
     else:
         parser.print_help()

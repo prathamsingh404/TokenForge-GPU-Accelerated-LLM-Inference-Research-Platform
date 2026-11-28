@@ -12,6 +12,7 @@ Produces an interactive HTML timeline or static matplotlib plot.
 """
 
 from dataclasses import dataclass
+from html import escape
 from typing import Optional
 from pathlib import Path
 
@@ -50,6 +51,7 @@ class SchedulerTimeline:
         output_path: Optional[str] = None,
         max_requests: int = 50,
         figsize: tuple[int, int] = (16, 8),
+        title: str = "Scheduler Timeline",
     ):
         """Render timeline as a matplotlib Gantt chart."""
         try:
@@ -107,7 +109,7 @@ class SchedulerTimeline:
         ax.set_yticks(range(len(request_ids)))
         ax.set_yticklabels(request_ids, fontsize=7)
         ax.set_xlabel("Time (s)", fontsize=12)
-        ax.set_title("Scheduler Timeline", fontsize=14, fontweight="bold")
+        ax.set_title(title, fontsize=14, fontweight="bold")
         ax.invert_yaxis()
 
         # Legend
@@ -147,7 +149,7 @@ class SchedulerTimeline:
             completion = r.get("completion", decode)
 
             def pct(t):
-                return f"{(t / max_time) * 100:.2f}%"
+                return f"{(t / max_time) * 100:.2f}%" if max_time > 0 else "0%"
 
             queue_w = pct(prefill - arrival)
             queue_l = pct(arrival)
@@ -158,7 +160,7 @@ class SchedulerTimeline:
 
             rows_html.append(f"""
             <div class="timeline-row">
-                <span class="req-label">{rid}</span>
+                <span class="req-label">{escape(str(rid))}</span>
                 <div class="bar-container">
                     <div class="bar queue" style="left:{queue_l};width:{queue_w}"></div>
                     <div class="bar prefill" style="left:{prefill_l};width:{prefill_w}"></div>

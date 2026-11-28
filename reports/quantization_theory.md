@@ -1,18 +1,9 @@
-# Quantization Theory & Practice
+# Weight quantization
 
-Quantization aims to reduce the memory footprint and bandwidth requirements of LLM weights and activations by mapping high-precision floats to lower-precision integers.
+The FP16 runner loads floating-point weights. FP16 uses fewer exponent bits than FP32. BF16 retains the FP32 exponent width with fewer fraction bits.
 
-## Floating Point 16 (FP16/BF16)
-The baseline for modern inference. Preserves dynamic range while halving VRAM requirements compared to FP32. 
+A common symmetric demonstration maps a real-valued group X to signed integers using scale S = max(abs(X))/127, round(X/S), and clipping to [−127,127]. An all-zero group needs an explicit zero case. This example illustrates scalar quantization. The INT8 runner delegates the actual mixed-precision decomposition and outlier treatment to bitsandbytes.
 
-## 8-Bit Integer (INT8)
-Vector-wise quantization requires dynamic scales.
-$$ X_{int8} = \text{round}\left( \frac{X_{fp16}}{S} \right) $$
-Where $S = \frac{\max(|X|)}{127}$. 
-While weights are quantized, activations often contain outliers. SmoothQuant addresses this by migrating the quantization difficulty from activations to weights.
+The NF4 runner delegates blockwise weight quantization to bitsandbytes. The stored indices refer to a 16-value codebook with per-block scales. The runner requests FP16 computation and double quantization of scales. Embeddings, unconverted layers, metadata and temporary tensors contribute to total memory, so a fourfold end-to-end saving does not follow from the bit widths alone.
 
-## 4-Bit NormalFloat (NF4)
-Information-theoretically optimal data type for normally distributed weights. BitsAndBytes implements this by estimating the quantiles of a standard normal distribution and mapping weight tensors into those 16 buckets. Perfect for running large models on consumer GPUs (e.g., RTX 5050 8GB).
-
-
-<!-- TokenForge Platform -->
+The quality helper aggregates shifted-token negative log likelihood across separately tokenized texts. Its bundled sentences are illustrative. Controlled quality claims require a versioned held-out corpus and matched configurations. See the [algorithm audit](audit/algorithms.md) for the observed configurations and limitations.

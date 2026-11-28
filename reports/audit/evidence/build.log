@@ -1,0 +1,270 @@
+Building wheel...
+running egg_info
+writing tokenforge.egg-info\PKG-INFO
+writing dependency_links to tokenforge.egg-info\dependency_links.txt
+writing entry points to tokenforge.egg-info\entry_points.txt
+writing requirements to tokenforge.egg-info\requires.txt
+writing top-level names to tokenforge.egg-info\top_level.txt
+reading manifest file 'tokenforge.egg-info\SOURCES.txt'
+writing manifest file 'tokenforge.egg-info\SOURCES.txt'
+running bdist_wheel
+running build
+running build_py
+copying tokenforge\analyze.py -> build\lib\tokenforge
+copying tokenforge\cli.py -> build\lib\tokenforge
+copying tokenforge\distributed\expert_parallel.py -> build\lib\tokenforge\distributed
+copying tokenforge\distributed\tensor_parallel.py -> build\lib\tokenforge\distributed
+running egg_info
+writing tokenforge.egg-info\PKG-INFO
+writing dependency_links to tokenforge.egg-info\dependency_links.txt
+writing entry points to tokenforge.egg-info\entry_points.txt
+writing requirements to tokenforge.egg-info\requires.txt
+writing top-level names to tokenforge.egg-info\top_level.txt
+reading manifest file 'tokenforge.egg-info\SOURCES.txt'
+writing manifest file 'tokenforge.egg-info\SOURCES.txt'
+installing to build\bdist.win-amd64\wheel
+running install
+running install_lib
+creating build\bdist.win-amd64\wheel
+creating build\bdist.win-amd64\wheel\batching
+copying build\lib\batching\saturation_finder.py -> build\bdist.win-amd64\wheel\.\batching
+copying build\lib\batching\static_batcher.py -> build\bdist.win-amd64\wheel\.\batching
+copying build\lib\batching\sweep.py -> build\bdist.win-amd64\wheel\.\batching
+copying build\lib\batching\__init__.py -> build\bdist.win-amd64\wheel\.\batching
+creating build\bdist.win-amd64\wheel\benchmark_engine
+copying build\lib\benchmark_engine\inference_bench.py -> build\bdist.win-amd64\wheel\.\benchmark_engine
+copying build\lib\benchmark_engine\pipeline_profiler.py -> build\bdist.win-amd64\wheel\.\benchmark_engine
+copying build\lib\benchmark_engine\report_generator.py -> build\bdist.win-amd64\wheel\.\benchmark_engine
+copying build\lib\benchmark_engine\runner.py -> build\bdist.win-amd64\wheel\.\benchmark_engine
+copying build\lib\benchmark_engine\tokenizer_bench.py -> build\bdist.win-amd64\wheel\.\benchmark_engine
+copying build\lib\benchmark_engine\__init__.py -> build\bdist.win-amd64\wheel\.\benchmark_engine
+creating build\bdist.win-amd64\wheel\continuous_batching
+copying build\lib\continuous_batching\benchmark.py -> build\bdist.win-amd64\wheel\.\continuous_batching
+copying build\lib\continuous_batching\engine.py -> build\bdist.win-amd64\wheel\.\continuous_batching
+copying build\lib\continuous_batching\request_queue.py -> build\bdist.win-amd64\wheel\.\continuous_batching
+copying build\lib\continuous_batching\scheduler.py -> build\bdist.win-amd64\wheel\.\continuous_batching
+copying build\lib\continuous_batching\__init__.py -> build\bdist.win-amd64\wheel\.\continuous_batching
+creating build\bdist.win-amd64\wheel\core
+copying build\lib\core\config.py -> build\bdist.win-amd64\wheel\.\core
+copying build\lib\core\database.py -> build\bdist.win-amd64\wheel\.\core
+copying build\lib\core\generation.py -> build\bdist.win-amd64\wheel\.\core
+copying build\lib\core\gpu_monitor.py -> build\bdist.win-amd64\wheel\.\core
+copying build\lib\core\metrics.py -> build\bdist.win-amd64\wheel\.\core
+copying build\lib\core\models.py -> build\bdist.win-amd64\wheel\.\core
+copying build\lib\core\__init__.py -> build\bdist.win-amd64\wheel\.\core
+creating build\bdist.win-amd64\wheel\cuda_kernels
+copying build\lib\cuda_kernels\benchmark.py -> build\bdist.win-amd64\wheel\.\cuda_kernels
+copying build\lib\cuda_kernels\flash_attention.py -> build\bdist.win-amd64\wheel\.\cuda_kernels
+copying build\lib\cuda_kernels\layernorm.py -> build\bdist.win-amd64\wheel\.\cuda_kernels
+copying build\lib\cuda_kernels\matmul.py -> build\bdist.win-amd64\wheel\.\cuda_kernels
+copying build\lib\cuda_kernels\softmax.py -> build\bdist.win-amd64\wheel\.\cuda_kernels
+copying build\lib\cuda_kernels\vector_add.py -> build\bdist.win-amd64\wheel\.\cuda_kernels
+copying build\lib\cuda_kernels\__init__.py -> build\bdist.win-amd64\wheel\.\cuda_kernels
+creating build\bdist.win-amd64\wheel\dashboard
+copying build\lib\dashboard\app.py -> build\bdist.win-amd64\wheel\.\dashboard
+creating build\bdist.win-amd64\wheel\dashboard\static
+copying build\lib\dashboard\static\BarlowSemiCondensed-SemiBold.ttf -> build\bdist.win-amd64\wheel\.\dashboard\static
+copying build\lib\dashboard\static\font-license.txt -> build\bdist.win-amd64\wheel\.\dashboard\static
+copying build\lib\dashboard\static\lab.css -> build\bdist.win-amd64\wheel\.\dashboard\static
+copying build\lib\dashboard\static\lab.js -> build\bdist.win-amd64\wheel\.\dashboard\static
+creating build\bdist.win-amd64\wheel\dashboard\templates
+copying build\lib\dashboard\templates\generated-page (2).html -> build\bdist.win-amd64\wheel\.\dashboard\templates
+copying build\lib\dashboard\templates\index.html -> build\bdist.win-amd64\wheel\.\dashboard\templates
+creating build\bdist.win-amd64\wheel\kv_cache
+copying build\lib\kv_cache\benchmark.py -> build\bdist.win-amd64\wheel\.\kv_cache
+copying build\lib\kv_cache\cache_manager.py -> build\bdist.win-amd64\wheel\.\kv_cache
+copying build\lib\kv_cache\memory_analysis.py -> build\bdist.win-amd64\wheel\.\kv_cache
+copying build\lib\kv_cache\__init__.py -> build\bdist.win-amd64\wheel\.\kv_cache
+creating build\bdist.win-amd64\wheel\prefix_caching
+copying build\lib\prefix_caching\benchmark.py -> build\bdist.win-amd64\wheel\.\prefix_caching
+copying build\lib\prefix_caching\cache_engine.py -> build\bdist.win-amd64\wheel\.\prefix_caching
+copying build\lib\prefix_caching\trie_cache.py -> build\bdist.win-amd64\wheel\.\prefix_caching
+copying build\lib\prefix_caching\__init__.py -> build\bdist.win-amd64\wheel\.\prefix_caching
+creating build\bdist.win-amd64\wheel\profiling
+copying build\lib\profiling\kernel_analysis.py -> build\bdist.win-amd64\wheel\.\profiling
+copying build\lib\profiling\layer_breakdown.py -> build\bdist.win-amd64\wheel\.\profiling
+copying build\lib\profiling\roofline.py -> build\bdist.win-amd64\wheel\.\profiling
+copying build\lib\profiling\torch_profiler.py -> build\bdist.win-amd64\wheel\.\profiling
+copying build\lib\profiling\__init__.py -> build\bdist.win-amd64\wheel\.\profiling
+creating build\bdist.win-amd64\wheel\quantization
+copying build\lib\quantization\comparator.py -> build\bdist.win-amd64\wheel\.\quantization
+copying build\lib\quantization\fp16_runner.py -> build\bdist.win-amd64\wheel\.\quantization
+copying build\lib\quantization\int4_runner.py -> build\bdist.win-amd64\wheel\.\quantization
+copying build\lib\quantization\int8_runner.py -> build\bdist.win-amd64\wheel\.\quantization
+copying build\lib\quantization\quality_check.py -> build\bdist.win-amd64\wheel\.\quantization
+copying build\lib\quantization\__init__.py -> build\bdist.win-amd64\wheel\.\quantization
+creating build\bdist.win-amd64\wheel\speculative_decoding
+copying build\lib\speculative_decoding\benchmark.py -> build\bdist.win-amd64\wheel\.\speculative_decoding
+copying build\lib\speculative_decoding\decoder.py -> build\bdist.win-amd64\wheel\.\speculative_decoding
+copying build\lib\speculative_decoding\draft_model.py -> build\bdist.win-amd64\wheel\.\speculative_decoding
+copying build\lib\speculative_decoding\verifier.py -> build\bdist.win-amd64\wheel\.\speculative_decoding
+copying build\lib\speculative_decoding\__init__.py -> build\bdist.win-amd64\wheel\.\speculative_decoding
+creating build\bdist.win-amd64\wheel\tokenforge
+copying build\lib\tokenforge\analyze.py -> build\bdist.win-amd64\wheel\.\tokenforge
+copying build\lib\tokenforge\benchmark.py -> build\bdist.win-amd64\wheel\.\tokenforge
+creating build\bdist.win-amd64\wheel\tokenforge\cache
+copying build\lib\tokenforge\cache\adaptive_eviction.py -> build\bdist.win-amd64\wheel\.\tokenforge\cache
+copying build\lib\tokenforge\cache\compressed.py -> build\bdist.win-amd64\wheel\.\tokenforge\cache
+copying build\lib\tokenforge\cache\hierarchical.py -> build\bdist.win-amd64\wheel\.\tokenforge\cache
+copying build\lib\tokenforge\cache\__init__.py -> build\bdist.win-amd64\wheel\.\tokenforge\cache
+copying build\lib\tokenforge\cli.py -> build\bdist.win-amd64\wheel\.\tokenforge
+creating build\bdist.win-amd64\wheel\tokenforge\distributed
+copying build\lib\tokenforge\distributed\expert_parallel.py -> build\bdist.win-amd64\wheel\.\tokenforge\distributed
+copying build\lib\tokenforge\distributed\pipeline_parallel.py -> build\bdist.win-amd64\wheel\.\tokenforge\distributed
+copying build\lib\tokenforge\distributed\tensor_parallel.py -> build\bdist.win-amd64\wheel\.\tokenforge\distributed
+copying build\lib\tokenforge\distributed\__init__.py -> build\bdist.win-amd64\wheel\.\tokenforge\distributed
+copying build\lib\tokenforge\environment.py -> build\bdist.win-amd64\wheel\.\tokenforge
+copying build\lib\tokenforge\model.py -> build\bdist.win-amd64\wheel\.\tokenforge
+copying build\lib\tokenforge\model_registry.py -> build\bdist.win-amd64\wheel\.\tokenforge
+creating build\bdist.win-amd64\wheel\tokenforge\plugins
+copying build\lib\tokenforge\plugins\base.py -> build\bdist.win-amd64\wheel\.\tokenforge\plugins
+copying build\lib\tokenforge\plugins\registry.py -> build\bdist.win-amd64\wheel\.\tokenforge\plugins
+copying build\lib\tokenforge\plugins\__init__.py -> build\bdist.win-amd64\wheel\.\tokenforge\plugins
+creating build\bdist.win-amd64\wheel\tokenforge\profiling
+copying build\lib\tokenforge\profiling\interactive.py -> build\bdist.win-amd64\wheel\.\tokenforge\profiling
+creating build\bdist.win-amd64\wheel\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\base.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\deadline_aware.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\fifo.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\priority.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\round_robin.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\shortest_remaining.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\token_fair.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+copying build\lib\tokenforge\schedulers\__init__.py -> build\bdist.win-amd64\wheel\.\tokenforge\schedulers
+creating build\bdist.win-amd64\wheel\tokenforge\visualization
+copying build\lib\tokenforge\visualization\cache_utilization.py -> build\bdist.win-amd64\wheel\.\tokenforge\visualization
+copying build\lib\tokenforge\visualization\generator.py -> build\bdist.win-amd64\wheel\.\tokenforge\visualization
+copying build\lib\tokenforge\visualization\heatmaps.py -> build\bdist.win-amd64\wheel\.\tokenforge\visualization
+copying build\lib\tokenforge\visualization\roofline_plot.py -> build\bdist.win-amd64\wheel\.\tokenforge\visualization
+copying build\lib\tokenforge\visualization\scheduler_timeline.py -> build\bdist.win-amd64\wheel\.\tokenforge\visualization
+copying build\lib\tokenforge\visualization\__init__.py -> build\bdist.win-amd64\wheel\.\tokenforge\visualization
+creating build\bdist.win-amd64\wheel\tokenforge\workloads
+copying build\lib\tokenforge\workloads\arrival.py -> build\bdist.win-amd64\wheel\.\tokenforge\workloads
+copying build\lib\tokenforge\workloads\generator.py -> build\bdist.win-amd64\wheel\.\tokenforge\workloads
+copying build\lib\tokenforge\workloads\presets.py -> build\bdist.win-amd64\wheel\.\tokenforge\workloads
+copying build\lib\tokenforge\workloads\__init__.py -> build\bdist.win-amd64\wheel\.\tokenforge\workloads
+copying build\lib\tokenforge\__init__.py -> build\bdist.win-amd64\wheel\.\tokenforge
+creating build\bdist.win-amd64\wheel\triton_kernels
+copying build\lib\triton_kernels\benchmark.py -> build\bdist.win-amd64\wheel\.\triton_kernels
+copying build\lib\triton_kernels\fused_attention.py -> build\bdist.win-amd64\wheel\.\triton_kernels
+copying build\lib\triton_kernels\layernorm.py -> build\bdist.win-amd64\wheel\.\triton_kernels
+copying build\lib\triton_kernels\matmul.py -> build\bdist.win-amd64\wheel\.\triton_kernels
+copying build\lib\triton_kernels\softmax.py -> build\bdist.win-amd64\wheel\.\triton_kernels
+copying build\lib\triton_kernels\vector_add.py -> build\bdist.win-amd64\wheel\.\triton_kernels
+copying build\lib\triton_kernels\__init__.py -> build\bdist.win-amd64\wheel\.\triton_kernels
+running install_egg_info
+Copying tokenforge.egg-info to build\bdist.win-amd64\wheel\.\tokenforge-0.2.0-py3.13.egg-info
+running install_scripts
+creating build\bdist.win-amd64\wheel\tokenforge-0.2.0.dist-info\WHEEL
+creating 'D:\\Antigravity IDE\\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\\dist\\.tmp-3jrup47d\\tokenforge-0.2.0-py3-none-any.whl' and adding 'build\\bdist.win-amd64\\wheel' to it
+adding 'batching/__init__.py'
+adding 'batching/saturation_finder.py'
+adding 'batching/static_batcher.py'
+adding 'batching/sweep.py'
+adding 'benchmark_engine/__init__.py'
+adding 'benchmark_engine/inference_bench.py'
+adding 'benchmark_engine/pipeline_profiler.py'
+adding 'benchmark_engine/report_generator.py'
+adding 'benchmark_engine/runner.py'
+adding 'benchmark_engine/tokenizer_bench.py'
+adding 'continuous_batching/__init__.py'
+adding 'continuous_batching/benchmark.py'
+adding 'continuous_batching/engine.py'
+adding 'continuous_batching/request_queue.py'
+adding 'continuous_batching/scheduler.py'
+adding 'core/__init__.py'
+adding 'core/config.py'
+adding 'core/database.py'
+adding 'core/generation.py'
+adding 'core/gpu_monitor.py'
+adding 'core/metrics.py'
+adding 'core/models.py'
+adding 'cuda_kernels/__init__.py'
+adding 'cuda_kernels/benchmark.py'
+adding 'cuda_kernels/flash_attention.py'
+adding 'cuda_kernels/layernorm.py'
+adding 'cuda_kernels/matmul.py'
+adding 'cuda_kernels/softmax.py'
+adding 'cuda_kernels/vector_add.py'
+adding 'dashboard/app.py'
+adding 'dashboard/static/BarlowSemiCondensed-SemiBold.ttf'
+adding 'dashboard/static/font-license.txt'
+adding 'dashboard/static/lab.css'
+adding 'dashboard/static/lab.js'
+adding 'dashboard/templates/generated-page (2).html'
+adding 'dashboard/templates/index.html'
+adding 'kv_cache/__init__.py'
+adding 'kv_cache/benchmark.py'
+adding 'kv_cache/cache_manager.py'
+adding 'kv_cache/memory_analysis.py'
+adding 'prefix_caching/__init__.py'
+adding 'prefix_caching/benchmark.py'
+adding 'prefix_caching/cache_engine.py'
+adding 'prefix_caching/trie_cache.py'
+adding 'profiling/__init__.py'
+adding 'profiling/kernel_analysis.py'
+adding 'profiling/layer_breakdown.py'
+adding 'profiling/roofline.py'
+adding 'profiling/torch_profiler.py'
+adding 'quantization/__init__.py'
+adding 'quantization/comparator.py'
+adding 'quantization/fp16_runner.py'
+adding 'quantization/int4_runner.py'
+adding 'quantization/int8_runner.py'
+adding 'quantization/quality_check.py'
+adding 'speculative_decoding/__init__.py'
+adding 'speculative_decoding/benchmark.py'
+adding 'speculative_decoding/decoder.py'
+adding 'speculative_decoding/draft_model.py'
+adding 'speculative_decoding/verifier.py'
+adding 'tokenforge/__init__.py'
+adding 'tokenforge/analyze.py'
+adding 'tokenforge/benchmark.py'
+adding 'tokenforge/cli.py'
+adding 'tokenforge/environment.py'
+adding 'tokenforge/model.py'
+adding 'tokenforge/model_registry.py'
+adding 'tokenforge/cache/__init__.py'
+adding 'tokenforge/cache/adaptive_eviction.py'
+adding 'tokenforge/cache/compressed.py'
+adding 'tokenforge/cache/hierarchical.py'
+adding 'tokenforge/distributed/__init__.py'
+adding 'tokenforge/distributed/expert_parallel.py'
+adding 'tokenforge/distributed/pipeline_parallel.py'
+adding 'tokenforge/distributed/tensor_parallel.py'
+adding 'tokenforge/plugins/__init__.py'
+adding 'tokenforge/plugins/base.py'
+adding 'tokenforge/plugins/registry.py'
+adding 'tokenforge/profiling/interactive.py'
+adding 'tokenforge/schedulers/__init__.py'
+adding 'tokenforge/schedulers/base.py'
+adding 'tokenforge/schedulers/deadline_aware.py'
+adding 'tokenforge/schedulers/fifo.py'
+adding 'tokenforge/schedulers/priority.py'
+adding 'tokenforge/schedulers/round_robin.py'
+adding 'tokenforge/schedulers/shortest_remaining.py'
+adding 'tokenforge/schedulers/token_fair.py'
+adding 'tokenforge/visualization/__init__.py'
+adding 'tokenforge/visualization/cache_utilization.py'
+adding 'tokenforge/visualization/generator.py'
+adding 'tokenforge/visualization/heatmaps.py'
+adding 'tokenforge/visualization/roofline_plot.py'
+adding 'tokenforge/visualization/scheduler_timeline.py'
+adding 'tokenforge/workloads/__init__.py'
+adding 'tokenforge/workloads/arrival.py'
+adding 'tokenforge/workloads/generator.py'
+adding 'tokenforge/workloads/presets.py'
+adding 'triton_kernels/__init__.py'
+adding 'triton_kernels/benchmark.py'
+adding 'triton_kernels/fused_attention.py'
+adding 'triton_kernels/layernorm.py'
+adding 'triton_kernels/matmul.py'
+adding 'triton_kernels/softmax.py'
+adding 'triton_kernels/vector_add.py'
+adding 'tokenforge-0.2.0.dist-info/METADATA'
+adding 'tokenforge-0.2.0.dist-info/WHEEL'
+adding 'tokenforge-0.2.0.dist-info/entry_points.txt'
+adding 'tokenforge-0.2.0.dist-info/top_level.txt'
+adding 'tokenforge-0.2.0.dist-info/RECORD'
+removing build\bdist.win-amd64\wheel
+Successfully built dist\tokenforge-0.2.0-py3-none-any.whl

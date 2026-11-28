@@ -21,9 +21,10 @@ class GPUSnapshot:
     vram_used_mb: float
     vram_total_mb: float
     temperature_c: float
-    power_draw_w: float
-    clock_mhz: float
+    power_draw_w: Optional[float]
+    clock_mhz: Optional[float]
     timestamp: float  # time.monotonic()
+    wall_time: Optional[float] = None
 
 
 @dataclass
@@ -35,10 +36,10 @@ class GPUMetricsSummary:
     peak_vram_mb: float
     avg_temperature: float
     max_temperature: float
-    avg_power_w: float
-    max_power_w: float
+    avg_power_w: Optional[float]
+    max_power_w: Optional[float]
     sample_count: int
-    energy_joules: float = 0.0  # Cumulative energy consumed (power × time)
+    energy_joules: Optional[float] = None  # Cumulative energy consumed (power × time)
     snapshots: list[GPUSnapshot] = field(default_factory=list)
 
 
@@ -60,6 +61,8 @@ class GPUMonitor:
         poll_interval_ms: int = 100,
         keep_snapshots: bool = True,
     ):
+        if poll_interval_ms <= 0:
+            raise ValueError("poll_interval_ms must be positive")
         self.device_index = device_index
         self.poll_interval = poll_interval_ms / 1000.0
         self.keep_snapshots = keep_snapshots
@@ -90,11 +93,11 @@ class GPUMonitor:
         try:
             power = pynvml.nvmlDeviceGetPowerUsage(self._handle) / 1000.0  # mW → W
         except pynvml.NVMLError:
-            power = 0.0
+            power = None
         try:
             clock = pynvml.nvmlDeviceGetClockInfo(self._handle, pynvml.NVML_CLOCK_SM)
         except pynvml.NVMLError:
-            clock = 0.0
+            clock = None
 
         return GPUSnapshot(
             gpu_util_percent=float(util.gpu),
@@ -103,21 +106,23 @@ class GPUMonitor:
             temperature_c=float(temp),
             power_draw_w=power,
             clock_mhz=float(clock),
-            timestamp=time.monotonic(),
+            timestamp=time.monotonic(), wall_time=time.time(),
         )
 
     def _poll_loop(self):
-        while not self._stop_event.is_set():
-            try:
-                snap = self._sample()
-                self._snapshots.append(snap)
-            except pynvml.NVMLError:
-                pass  # GPU momentarily busy, skip this sample
-            self._stop_event.wait(self.poll_interval)
+        while not self._stop_event.wait(self.poll_interval):
+            self._append_sample()
+
+    def _append_sample(self):
+        try:
+            self._snapshots.append(self._sample())
+        except pynvml.NVMLError:
+            pass
 
     def start(self):
         self._init_nvml()
         self._snapshots.clear()
+        self._append_sample()
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._poll_loop, daemon=True)
         self._thread.start()
@@ -127,6 +132,7 @@ class GPUMonitor:
         if self._thread is not None:
             self._thread.join(timeout=5.0)
             self._thread = None
+        self._append_sample()
         self._shutdown_nvml()
 
     def __enter__(self):
@@ -147,15 +153,9 @@ class GPUMonitor:
             if not self._thread:
                 self._shutdown_nvml()
 
-    def summarize(self) -> GPUMetricsSummary:
+    def summarize(self) -> Optional[GPUMetricsSummary]:
         if not self._snapshots:
-            return GPUMetricsSummary(
-                avg_util=0, max_util=0,
-                avg_vram_mb=0, peak_vram_mb=0,
-                avg_temperature=0, max_temperature=0,
-                avg_power_w=0, max_power_w=0,
-                sample_count=0,
-            )
+            return None
 
         n = len(self._snapshots)
         utils = [s.gpu_util_percent for s in self._snapshots]
@@ -165,8 +165,9 @@ class GPUMonitor:
 
         # Compute cumulative energy (Joules) via trapezoidal integration
         # of power over time between consecutive snapshots
-        energy_joules = 0.0
-        if n > 1:
+        energy_joules = None
+        if n > 1 and all(p is not None for p in powers):
+            energy_joules = 0.0
             for i in range(1, n):
                 dt = self._snapshots[i].timestamp - self._snapshots[i - 1].timestamp
                 avg_power = (self._snapshots[i].power_draw_w
@@ -180,11 +181,11 @@ class GPUMonitor:
             peak_vram_mb=max(vrams),
             avg_temperature=sum(temps) / n,
             max_temperature=max(temps),
-            avg_power_w=sum(powers) / n,
-            max_power_w=max(powers),
+            avg_power_w=sum(powers) / n if None not in powers else None,
+            max_power_w=max(powers) if None not in powers else None,
             sample_count=n,
             energy_joules=energy_joules,
-            snapshots=self._snapshots if self.keep_snapshots else [],
+            snapshots=list(self._snapshots) if self.keep_snapshots else [],
         )
 
 
@@ -200,7 +201,9 @@ if __name__ == "__main__":
         print(f"GPU Util:    {snap.gpu_util_percent:.0f}%")
         print(f"VRAM Used:   {snap.vram_used_mb:.0f} / {snap.vram_total_mb:.0f} MB")
         print(f"Temperature: {snap.temperature_c:.0f}°C")
-        print(f"Power Draw:  {snap.power_draw_w:.1f} W")
-        print(f"Clock:       {snap.clock_mhz:.0f} MHz")
+        if snap.power_draw_w is not None:
+            print(f"Power Draw:  {snap.power_draw_w:.1f} W")
+        if snap.clock_mhz is not None:
+            print(f"Clock:       {snap.clock_mhz:.0f} MHz")
     else:
         print("Could not read GPU metrics.")

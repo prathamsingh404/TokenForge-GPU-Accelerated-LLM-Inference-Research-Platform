@@ -7,14 +7,13 @@ features in FP16 while quantizing the rest to 8-bit. Significant
 memory savings with minimal quality loss.
 """
 
-import time
 from typing import Optional
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 from core.config import get_config
-from core.metrics import TimingResult
+from benchmark_engine.inference_bench import make_inference_fn
 from benchmark_engine.runner import BenchmarkRunner
 
 
@@ -52,39 +51,7 @@ def run_int8_benchmark(
     model_name = model_name or cfg.models.medium_model
 
     model, tokenizer = load_int8_model(model_name)
-    device = next(iter(model.parameters())).device
-
-    inputs = tokenizer(
-        [prompt] * batch_size,
-        return_tensors="pt",
-        padding=True,
-        truncation=True,
-        max_length=512,
-    ).to(device)
-
-    input_len = inputs["input_ids"].shape[1]
-
-    def benchmark_fn() -> TimingResult:
-        torch.cuda.synchronize()
-        start = time.perf_counter()
-
-        with torch.no_grad():
-            out = model.generate(
-                **inputs,
-                max_new_tokens=max_new_tokens,
-                do_sample=False,
-            )
-
-        torch.cuda.synchronize()
-        elapsed = time.perf_counter() - start
-        new_tokens = out.shape[1] - input_len
-        total_tokens = new_tokens * batch_size
-
-        return TimingResult(
-            total_time_s=elapsed,
-            tokens_generated=total_tokens,
-            input_tokens=input_len * batch_size,
-        )
+    benchmark_fn = make_inference_fn(model, tokenizer, prompt, max_new_tokens, batch_size)
 
     runner = BenchmarkRunner(
         name=f"quant-int8-bs{batch_size}",

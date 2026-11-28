@@ -31,14 +31,23 @@ EVAL_TEXTS = [
 
 def compute_perplexity(model, tokenizer, text: str) -> float:
     """Compute perplexity of a text under the given model."""
-    encodings = tokenizer(text, return_tensors="pt").to(model.device)
-    input_ids = encodings["input_ids"]
+    return corpus_perplexity(model, tokenizer, [text])
 
+
+def corpus_perplexity(model, tokenizer, texts) -> float:
+    """Exponentiate mean NLL over predictable tokens, weighting texts by token count."""
+    loss_sum = 0.0
+    count = 0
     with torch.no_grad():
-        outputs = model(input_ids, labels=input_ids)
-        loss = outputs.loss
-
-    return math.exp(loss.item())
+        for text in texts:
+            ids = tokenizer(text, return_tensors="pt")["input_ids"].to(model.device)
+            n = ids.shape[1] - 1
+            if n > 0:
+                loss_sum += n * model(ids, labels=ids).loss.item()
+                count += n
+    if not count:
+        raise ValueError("No predictable tokens in evaluation texts")
+    return math.exp(loss_sum / count)
 
 
 def check_output_similarity(
@@ -62,8 +71,8 @@ def check_output_similarity(
     text_b = tokenizer.decode(out_b[0], skip_special_tokens=True)
 
     # Simple token-level overlap
-    tokens_a = set(tokenizer.encode(text_a))
-    tokens_b = set(tokenizer.encode(text_b))
+    tokens_a = set(out_a[0, inputs.input_ids.shape[1]:].tolist())
+    tokens_b = set(out_b[0, inputs.input_ids.shape[1]:].tolist())
     overlap = len(tokens_a & tokens_b) / max(len(tokens_a | tokens_b), 1)
 
     return {
@@ -95,8 +104,7 @@ def run_quality_check(model_name: Optional[str] = None):
     )
     model_fp16.eval()
 
-    ppls = [compute_perplexity(model_fp16, tokenizer, t) for t in EVAL_TEXTS]
-    results["fp16"] = sum(ppls) / len(ppls)
+    results["fp16"] = corpus_perplexity(model_fp16, tokenizer, EVAL_TEXTS)
     del model_fp16
     torch.cuda.empty_cache()
 
@@ -109,8 +117,7 @@ def run_quality_check(model_name: Optional[str] = None):
     )
     model_int8.eval()
 
-    ppls = [compute_perplexity(model_int8, tokenizer, t) for t in EVAL_TEXTS]
-    results["int8"] = sum(ppls) / len(ppls)
+    results["int8"] = corpus_perplexity(model_int8, tokenizer, EVAL_TEXTS)
     del model_int8
     torch.cuda.empty_cache()
 
@@ -127,15 +134,14 @@ def run_quality_check(model_name: Optional[str] = None):
     )
     model_int4.eval()
 
-    ppls = [compute_perplexity(model_int4, tokenizer, t) for t in EVAL_TEXTS]
-    results["int4"] = sum(ppls) / len(ppls)
+    results["int4"] = corpus_perplexity(model_int4, tokenizer, EVAL_TEXTS)
     del model_int4
     torch.cuda.empty_cache()
 
     # Display
     table = Table(title="Perplexity Comparison (lower is better)")
     table.add_column("Precision", style="cyan")
-    table.add_column("Avg Perplexity", justify="right", style="green")
+    table.add_column("Corpus Perplexity", justify="right", style="green")
     table.add_column("Δ vs FP16", justify="right", style="yellow")
 
     baseline = results["fp16"]

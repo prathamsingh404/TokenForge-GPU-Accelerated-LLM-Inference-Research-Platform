@@ -6,6 +6,8 @@ Manages the lifecycle of a benchmark experiment: warmup, timed runs,
 GPU monitoring, metric aggregation, and persistence to the database.
 """
 
+from dataclasses import asdict
+from pathlib import Path
 import gc
 import time
 from typing import Callable, Optional
@@ -25,7 +27,7 @@ from core.metrics import (
     save_result_json,
 )
 
-console = Console()
+console = Console(stderr=True)
 
 
 class BenchmarkRunner:
@@ -55,9 +57,11 @@ class BenchmarkRunner:
         self.name = name
         self.phase = phase
         self.model_name = model_name
-        self.warmup_runs = warmup_runs or cfg.benchmarks.warmup_runs
-        self.timed_runs = timed_runs or cfg.benchmarks.timed_runs
-        self.cooldown_seconds = cooldown_seconds or cfg.benchmarks.cooldown_seconds
+        self.warmup_runs = cfg.benchmarks.warmup_runs if warmup_runs is None else warmup_runs
+        self.timed_runs = cfg.benchmarks.timed_runs if timed_runs is None else timed_runs
+        self.cooldown_seconds = cfg.benchmarks.cooldown_seconds if cooldown_seconds is None else cooldown_seconds
+        if self.warmup_runs < 0 or self.timed_runs < 1 or self.cooldown_seconds < 0:
+            raise ValueError("Invalid warmup, run count or cooldown")
         self.config = cfg
 
     def _clear_gpu_cache(self):
@@ -75,6 +79,7 @@ class BenchmarkRunner:
         extra_params: Optional[dict] = None,
         save_to_db: bool = True,
         save_json: bool = True,
+        output_dir: Optional[Path] = None,
     ) -> BenchmarkResult:
         """
         Execute a full benchmark cycle.
@@ -140,22 +145,42 @@ class BenchmarkRunner:
             model_name=self.model_name,
             phase=self.phase,
             gpu_summary=gpu_summary,
-            batch_size=batch_size,
-            quantization=quantization,
-            sequence_length=sequence_length,
         )
         result.batch_size = batch_size
         result.quantization = quantization
         result.sequence_length = sequence_length
+
+        from tokenforge.environment import EnvironmentManifest
+        run_config = dict(extra_params or {})
+        run_config.update(warmup_runs=self.warmup_runs, timed_runs=self.timed_runs,
+                          cooldown_seconds=self.cooldown_seconds, batch_size=batch_size)
+        result.environment = EnvironmentManifest.capture(
+            self.model_name, quantization, run_config
+        ).to_dict()
+        total_tokens = sum(t.tokens_generated for t in timings)
+        if gpu_summary and gpu_summary.energy_joules is not None and total_tokens:
+            result.total_energy_joules = gpu_summary.energy_joules
+            result.joules_per_token = gpu_summary.energy_joules / total_tokens
+            if gpu_summary.energy_joules > 0:
+                result.tokens_per_watt = total_tokens / gpu_summary.energy_joules
+        result.extra["timings"] = [asdict(t) for t in timings]
+        if not result.sequence_length and timings:
+            result.sequence_length = timings[0].input_tokens // batch_size
+        if batch_size == 1:
+            from core.metrics import compute_latency_stats
+            intervals = [(t.total_time_s - t.time_to_first_token_s) / (t.tokens_generated - 1)
+                         for t in timings if t.time_to_first_token_s is not None and t.tokens_generated > 1]
+            if intervals:
+                result.time_per_output_token = compute_latency_stats(intervals)
 
         # Display results
         self._print_results(result)
 
         # Persist
         if save_to_db:
-            self._save_to_db(result, extra_params)
+            result.extra["experiment_id"] = self._save_to_db(result, {"environment": result.environment})
         if save_json:
-            path = save_result_json(result, self.config.experiments_dir)
+            path = save_result_json(result, output_dir or self.config.experiments_dir)
             console.print(f"[dim]Saved to {path}[/]")
 
         self._clear_gpu_cache()
@@ -180,14 +205,15 @@ class BenchmarkRunner:
             gs = result.gpu_summary
             table.add_row("GPU Util (avg)", f"{gs.avg_util:.1f}%")
             table.add_row("VRAM Peak", f"{gs.peak_vram_mb:.0f} MB")
-            table.add_row("Power (avg)", f"{gs.avg_power_w:.1f} W")
+            if gs.avg_power_w is not None:
+                table.add_row("Power (avg)", f"{gs.avg_power_w:.1f} W")
             table.add_row("Temp (max)", f"{gs.max_temperature:.0f}°C")
 
         table.add_row("Runs", str(result.num_runs))
         console.print(table)
 
     def _save_to_db(self, result: BenchmarkResult, extra_params: Optional[dict]):
-        with ExperimentDB() as db:
+        with ExperimentDB() as db, db.transaction():
             exp_id = db.create_experiment(
                 name=self.name,
                 phase=self.phase,
@@ -221,10 +247,12 @@ class BenchmarkRunner:
                     ("gpu_util_max", gs.max_util, "percent"),
                     ("vram_avg_mb", gs.avg_vram_mb, "MB"),
                     ("vram_peak_mb", gs.peak_vram_mb, "MB"),
-                    ("power_avg_w", gs.avg_power_w, "watts"),
-                    ("power_max_w", gs.max_power_w, "watts"),
                     ("temp_max_c", gs.max_temperature, "celsius"),
                 ])
+
+                if gs.avg_power_w is not None:
+                    metrics.extend([("power_avg_w", gs.avg_power_w, "watts"),
+                                    ("power_max_w", gs.max_power_w, "watts")])
 
             db.record_metrics_batch(exp_id, metrics)
 
@@ -238,7 +266,8 @@ class BenchmarkRunner:
                         vram_total_mb=snap.vram_total_mb,
                         temperature=snap.temperature_c,
                         power_draw=snap.power_draw_w,
-                        clock_mhz=snap.clock_mhz,
+                        clock_mhz=snap.clock_mhz, sampled_at=snap.wall_time,
                     )
 
             console.print(f"[dim]Experiment {exp_id} saved to database[/]")
+            return exp_id

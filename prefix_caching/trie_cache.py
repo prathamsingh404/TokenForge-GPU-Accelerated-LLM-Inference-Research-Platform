@@ -11,6 +11,7 @@ The trie allows efficient longest-prefix matching to find the
 best cached state for any incoming request.
 """
 
+import itertools
 import time
 from typing import Optional
 from dataclasses import dataclass, field
@@ -57,6 +58,9 @@ class PrefixTrieCache:
     """
 
     def __init__(self, max_entries: int = 100, max_memory_mb: float = 1024):
+        if max_entries < 0 or max_memory_mb < 0:
+            raise ValueError("Cache limits cannot be negative")
+        self._ids = itertools.count()
         self.root = TrieNode()
         self.max_entries = max_entries
         self.max_memory_bytes = int(max_memory_mb * 1024 * 1024)
@@ -73,8 +77,23 @@ class PrefixTrieCache:
         token_ids: list[int],
         kv_cache: object,
         size_bytes: int = 0,
-    ) -> str:
+    ) -> Optional[str]:
         """Insert a prefix and its KV cache into the trie."""
+        if not token_ids or size_bytes < 0:
+            raise ValueError("Require a nonempty prefix and nonnegative size")
+        if self.max_entries == 0 or (self.max_memory_bytes and size_bytes > self.max_memory_bytes):
+            return None
+
+        node = self.root
+        for token in token_ids:
+            node = node.children.get(token)
+            if node is None:
+                break
+        if node is not None and node.cache_key is not None:
+            old = self._entries.pop(node.cache_key)
+            self._total_bytes -= old.size_bytes
+            node.cache_key = None
+
         # Evict if necessary
         while (
             len(self._entries) >= self.max_entries
@@ -90,7 +109,7 @@ class PrefixTrieCache:
             node = node.children[token_id]
 
         # Create cache entry
-        cache_key = f"prefix_{len(self._entries)}_{len(token_ids)}"
+        cache_key = f"prefix_{next(self._ids)}"
         node.cache_key = cache_key
 
         now = time.monotonic()
@@ -117,15 +136,13 @@ class PrefixTrieCache:
         """
         node = self.root
         best_key = None
-        best_depth = 0
 
-        for i, token_id in enumerate(token_ids):
+        for token_id in token_ids:
             if token_id not in node.children:
                 break
             node = node.children[token_id]
             if node.cache_key is not None:
                 best_key = node.cache_key
-                best_depth = i + 1
 
         if best_key and best_key in self._entries:
             entry = self._entries[best_key]
@@ -156,11 +173,16 @@ class PrefixTrieCache:
     def _remove_trie_path(self, token_ids: list[int]):
         """Remove cache_key marker from the trie node."""
         node = self.root
+        path = []
         for tid in token_ids:
-            if tid not in node.children:
-                return
+            path.append((node, tid))
             node = node.children[tid]
         node.cache_key = None
+        for parent, tid in reversed(path):
+            child = parent.children[tid]
+            if child.children or child.cache_key is not None:
+                break
+            del parent.children[tid]
 
     @property
     def hit_rate(self) -> float:

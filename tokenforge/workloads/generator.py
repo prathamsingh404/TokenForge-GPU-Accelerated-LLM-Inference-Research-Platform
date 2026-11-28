@@ -23,6 +23,7 @@ Usage:
     requests = config.generate_requests()
 """
 
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Optional
@@ -231,6 +232,16 @@ class WorkloadConfig:
         each with a synthetic prompt, output length target, priority,
         and optional deadline.
         """
+        if self.num_users < 1 or not 0 < self.output_length_min <= self.output_length_max:
+            raise ValueError("Need positive users and ordered, positive output lengths")
+        if not 0 < self.prompt_length_min <= self.prompt_length_max:
+            raise ValueError("Prompt lengths must be positive and ordered")
+        if not 0 <= self.deadline_min_ms <= self.deadline_max_ms or not math.isfinite(self.deadline_max_ms):
+            raise ValueError("Deadline bounds must be finite, ordered and nonnegative")
+        if (len(self.priority_weights) != self.priority_levels or not self.priority_weights
+                or any(not math.isfinite(w) or w < 0 for w in self.priority_weights)
+                or not math.isfinite(sum(self.priority_weights)) or sum(self.priority_weights) <= 0):
+            raise ValueError("Need finite nonnegative weights with positive total for each priority")
         rng = random.Random(self.seed)
 
         # Generate arrival times
@@ -308,13 +319,7 @@ class WorkloadConfig:
 
     def _sample_priority(self, rng: random.Random) -> int:
         """Sample a priority level based on configured weights."""
-        r = rng.random()
-        cumulative = 0.0
-        for level, weight in enumerate(self.priority_weights):
-            cumulative += weight
-            if r <= cumulative:
-                return level
-        return 0
+        return rng.choices(range(self.priority_levels), weights=self.priority_weights)[0]
 
     def summary(self) -> str:
         """Human-readable summary of the workload configuration."""

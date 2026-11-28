@@ -43,7 +43,7 @@ class ShortestRemainingScheduler(BaseScheduler):
         remaining = req.remaining_tokens
 
         # Aging: reduce effective remaining for old requests
-        wait = time.monotonic() - req.arrival_time
+        wait = self.clock() - req.arrival_time
         if wait > self.aging_threshold_s:
             aging_factor = (wait - self.aging_threshold_s) * self.aging_boost
             remaining = max(0, remaining - aging_factor)

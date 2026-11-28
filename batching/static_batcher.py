@@ -11,9 +11,8 @@ import time
 from typing import Optional
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from core.config import get_config
+from core.generation import generated_rows
 from core.metrics import TimingResult
 
 
@@ -63,9 +62,13 @@ class StaticBatcher:
     """
 
     def __init__(self, model, tokenizer, batch_size: int = 4):
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive")
         self.model = model
         self.tokenizer = tokenizer
+        self.tokenizer.padding_side = "left"
         self.batch_size = batch_size
+        self.last_generated_tokens = 0
         self.device = next(model.parameters()).device
 
     def _prepare_batch(self, prompts: list[str]):
@@ -77,6 +80,13 @@ class StaticBatcher:
             max_length=512,
         ).to(self.device)
 
+    def _output_count(self, suffix):
+        return sum(map(len, generated_rows(suffix, 0, self.model.generation_config.eos_token_id)))
+
+    def _sync(self):
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
+
     def process(
         self,
         prompts: list[str],
@@ -85,6 +95,7 @@ class StaticBatcher:
         """
         Process prompts in fixed-size batches. Returns (outputs, total_time).
         """
+        self.last_generated_tokens = 0
         all_outputs = []
         total_time = 0.0
 
@@ -93,7 +104,7 @@ class StaticBatcher:
             inputs = self._prepare_batch(batch_prompts)
             input_len = inputs["input_ids"].shape[1]
 
-            torch.cuda.synchronize()
+            self._sync()
             start = time.perf_counter()
 
             with torch.no_grad():
@@ -104,10 +115,11 @@ class StaticBatcher:
                     pad_token_id=self.tokenizer.pad_token_id,
                 )
 
-            torch.cuda.synchronize()
+            self._sync()
             batch_time = time.perf_counter() - start
             total_time += batch_time
 
+            self.last_generated_tokens += self._output_count(output_ids[:, input_len:])
             for j in range(output_ids.shape[0]):
                 text = self.tokenizer.decode(
                     output_ids[j][input_len:],
@@ -128,6 +140,8 @@ class StaticBatcher:
         else:
             prompts = prompts[:self.batch_size]
 
+        if not prompts:
+            raise ValueError("A benchmark batch requires at least one prompt")
         # Pad if we don't have enough prompts
         while len(prompts) < self.batch_size:
             prompts.append(prompts[0])
@@ -135,7 +149,7 @@ class StaticBatcher:
         inputs = self._prepare_batch(prompts)
         input_len = inputs["input_ids"].shape[1]
 
-        torch.cuda.synchronize()
+        self._sync()
         start = time.perf_counter()
 
         with torch.no_grad():
@@ -146,16 +160,13 @@ class StaticBatcher:
                 pad_token_id=self.tokenizer.pad_token_id,
             )
 
-        torch.cuda.synchronize()
+        self._sync()
         elapsed = time.perf_counter() - start
 
-        total_new_tokens = sum(
-            (output_ids[i] != self.tokenizer.pad_token_id).sum().item() - input_len
-            for i in range(output_ids.shape[0])
-        )
+        total_new_tokens = self._output_count(output_ids[:, input_len:])
 
         return TimingResult(
             total_time_s=elapsed,
-            tokens_generated=max(total_new_tokens, 1),
-            input_tokens=input_len * self.batch_size,
+            tokens_generated=total_new_tokens,
+            input_tokens=inputs["attention_mask"].sum().item(),
         )

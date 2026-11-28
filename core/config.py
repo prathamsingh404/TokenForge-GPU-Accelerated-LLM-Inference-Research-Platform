@@ -15,10 +15,13 @@ import torch
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "inference_lab.db"
-EXPERIMENTS_DIR = PROJECT_ROOT / "experiments"
-REPORTS_DIR = PROJECT_ROOT / "reports"
-PROFILING_DIR = PROJECT_ROOT / "profiling" / "traces"
+# Editable checkouts keep their existing layout. Wheels write below the working directory.
+DATA_ROOT = Path(os.getenv("TOKENFORGE_DATA_DIR") or
+                 (PROJECT_ROOT if (PROJECT_ROOT / "pyproject.toml").is_file() else Path.cwd()))
+DB_PATH = DATA_ROOT / "inference_lab.db"
+EXPERIMENTS_DIR = DATA_ROOT / "experiments"
+REPORTS_DIR = DATA_ROOT / "reports"
+PROFILING_DIR = DATA_ROOT / "profiling" / "traces"
 
 
 @dataclasses.dataclass
@@ -33,17 +36,17 @@ class HardwareInfo:
     @classmethod
     def detect(cls) -> "HardwareInfo":
         if not torch.cuda.is_available():
-            import warnings
-            warnings.warn("No CUDA-capable GPU detected. Using mock hardware info for testing.")
-            return cls(
-                gpu_name="Mock GPU",
-                gpu_vram_mb=8192,
-                compute_capability=(8, 0),
-                cuda_version="0.0",
-                sm_count=32,
-                driver_version="unknown"
-            )
+            return cls("Unavailable", 0, (0, 0), "unavailable", 0, "unavailable")
 
+        import pynvml
+        try:
+            pynvml.nvmlInit()
+            try:
+                driver = pynvml.nvmlSystemGetDriverVersion()
+            finally:
+                pynvml.nvmlShutdown()
+        except pynvml.NVMLError:
+            driver = "unknown"
         props = torch.cuda.get_device_properties(0)
         return cls(
             gpu_name=props.name,
@@ -51,7 +54,7 @@ class HardwareInfo:
             compute_capability=(props.major, props.minor),
             cuda_version=torch.version.cuda or "unknown",
             sm_count=props.multi_processor_count,
-            driver_version=torch.cuda.get_arch_list()[-1] if torch.cuda.get_arch_list() else "unknown",
+            driver_version=driver,
         )
 
 
@@ -72,12 +75,12 @@ class ModelConfig:
     large_model_alias: str = "Qwen2.5 7B"
 
     # Draft model for speculative decoding
-    draft_model: str = "gpt2"
-    draft_model_alias: str = "GPT-2 124M"
+    draft_model: str = "distilgpt2"
+    draft_model_alias: str = "DistilGPT2 82M"
 
     # Target model for speculative decoding verification
-    target_model: str = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
-    target_model_alias: str = "TinyLlama 1.1B"
+    target_model: str = "gpt2"
+    target_model_alias: str = "GPT-2 124M"
 
 
 @dataclasses.dataclass
@@ -124,7 +127,7 @@ class LabConfig:
             hardware=hw,
             models=models,
             benchmarks=benchmarks,
-            db_path=DB_PATH,
+            db_path=Path(os.environ.get("TOKENFORGE_DB", DB_PATH)),
             experiments_dir=EXPERIMENTS_DIR,
             reports_dir=REPORTS_DIR,
             profiling_dir=PROFILING_DIR,

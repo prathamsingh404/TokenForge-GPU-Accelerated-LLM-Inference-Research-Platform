@@ -69,3 +69,11 @@ models/
 
 
 # TokenForge configuration
+
+# SQLite runtime sidecars and audit evidence
+*.db-wal
+*.db-shm
+*.sqlite-shm
+*.sqlite-wal
+.pytest_cache/
+!reports/audit/evidence/*.json

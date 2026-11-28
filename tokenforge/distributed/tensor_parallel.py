@@ -37,6 +37,8 @@ class TPSimulationResult:
     # Simulated communication cost
     all_reduce_bytes: int = 0
     estimated_all_reduce_ms: float = 0.0
+    all_gather_bytes: int = 0
+    estimated_all_gather_ms: float = 0.0
 
     # Total estimated time
     compute_time_ms: float = 0.0
@@ -45,8 +47,8 @@ class TPSimulationResult:
 
     # Scaling analysis
     ideal_speedup: float = 0.0
-    actual_speedup: float = 0.0
-    parallel_efficiency: float = 0.0
+    actual_speedup: Optional[float] = None
+    parallel_efficiency: Optional[float] = None
 
     # Bandwidth
     inter_gpu_bandwidth_gbps: float = 600.0  # NVLink default
@@ -64,7 +66,7 @@ class TensorParallelSimulator:
     Usage:
         sim = TensorParallelSimulator(model, tp_degree=4)
         result = sim.run()
-        print(f"Parallel efficiency: {result.parallel_efficiency:.1%}")
+        print(result.compute_time_ms)
     """
 
     def __init__(
@@ -76,6 +78,8 @@ class TensorParallelSimulator:
         device: str = "cuda",
     ):
         self.model = model
+        if tp_degree < 1 or inter_gpu_bandwidth_gbps <= 0:
+            raise ValueError("Partition count and bandwidth must be positive")
         self.tp_degree = tp_degree
         self.bandwidth_gbps = inter_gpu_bandwidth_gbps
         self.dtype = dtype
@@ -138,14 +142,14 @@ class TensorParallelSimulator:
         table.add_column("Layer", style="cyan", max_width=40)
         table.add_column("Shape", style="dim")
         table.add_column("Partition Time (ms)", justify="right", style="green")
-        table.add_column("All-Reduce (KB)", justify="right", style="yellow")
+        table.add_column("All-gather (KiB)", justify="right", style="yellow")
 
         for name, module in linear_layers:
             w = module.weight
             out_features, in_features = w.shape
 
             # Column parallel: split output dim
-            partition_size = out_features // self.tp_degree
+            partition_size = (out_features + self.tp_degree - 1) // self.tp_degree
             if partition_size == 0:
                 continue
 
@@ -172,17 +176,16 @@ class TensorParallelSimulator:
             result.partition_times_ms.append(avg_ms)
             total_compute += avg_ms
 
-            # All-reduce cost: each GPU sends partition_size outputs
-            # All-reduce transfers 2*(P-1)/P * data_size bytes
-            data_bytes = batch_size * seq_len * partition_size * 2  # FP16
-            all_reduce_bytes = int(2 * (self.tp_degree - 1) / self.tp_degree * data_bytes)
-            total_comm_bytes += all_reduce_bytes
+            # Ring all-gather of column shards, padded to the largest shard size.
+            shard_bytes = batch_size * seq_len * partition_size * w_partition.element_size()
+            gather_bytes = (self.tp_degree - 1) * shard_bytes
+            total_comm_bytes += gather_bytes
 
             table.add_row(
                 name[:40],
                 f"{in_features}×{out_features}",
                 f"{avg_ms:.3f}",
-                f"{all_reduce_bytes / 1024:.1f}",
+                f"{gather_bytes / 1024:.1f}",
             )
 
             del x, w_partition
@@ -195,21 +198,19 @@ class TensorParallelSimulator:
         comm_time_ms = total_comm_bytes / bandwidth_bytes_ms
 
         result.compute_time_ms = total_compute
-        result.all_reduce_bytes = total_comm_bytes
-        result.estimated_all_reduce_ms = comm_time_ms
+        result.all_gather_bytes = total_comm_bytes
+        result.estimated_all_gather_ms = comm_time_ms
         result.communication_time_ms = comm_time_ms
         result.total_time_ms = total_compute + comm_time_ms
         result.ideal_speedup = self.tp_degree
-        result.actual_speedup = baseline_ms / result.total_time_ms if result.total_time_ms > 0 else 0
-        result.parallel_efficiency = result.actual_speedup / self.tp_degree if self.tp_degree > 0 else 0
+        # A partial GEMM trace cannot estimate whole-model speedup.
 
         # Summary
         console.print(f"\n[bold]Results:[/]")
         console.print(f"  Compute: {total_compute:.2f} ms")
-        console.print(f"  Communication: {comm_time_ms:.2f} ms ({total_comm_bytes / (1024**2):.1f} MB all-reduce)")
+        console.print(f"  Communication: {comm_time_ms:.2f} ms ({total_comm_bytes / (1024**2):.1f} MiB all-gather)")
         console.print(f"  Total: {result.total_time_ms:.2f} ms")
-        console.print(f"  Speedup: {result.actual_speedup:.2f}x (ideal: {self.tp_degree}x)")
-        console.print(f"  Parallel Efficiency: {result.parallel_efficiency:.1%}")
+        console.print("  Device-to-device speedup requires matched distributed measurements.")
         console.print(f"  Compute/Comm Ratio: {total_compute / max(comm_time_ms, 0.001):.1f}\n")
 
         return result

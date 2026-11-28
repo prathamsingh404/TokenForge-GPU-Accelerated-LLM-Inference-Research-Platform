@@ -1,0 +1,530 @@
+{
+  "experiment_name": "unspecified_round_robin",
+  "model_name": "unspecified",
+  "phase": "scheduler_simulation",
+  "avg_tokens_per_sec": 396.1921398828658,
+  "peak_tokens_per_sec": 400.0,
+  "end_to_end_latency": {
+    "mean": 6.815954970206695,
+    "median": 7.500100226956315,
+    "p50": 7.500100226956315,
+    "p90": 9.742496113086931,
+    "p95": 9.840504671778152,
+    "p99": 9.976006490316818,
+    "std": 2.516344868815261,
+    "min": 1.6824385183160808,
+    "max": 9.990870019914919
+  },
+  "ttft": {
+    "mean": 0.2191549702068074,
+    "median": 0.2199700919591931,
+    "p50": 0.2199700919591931,
+    "p90": 0.411687743212163,
+    "p95": 0.4318351515635326,
+    "p99": 0.4505675080379749,
+    "std": 0.1416060941948618,
+    "min": 0.01,
+    "max": 0.45109837847795176
+  },
+  "time_per_output_token": null,
+  "queue_wait_time": null,
+  "request_completion_distribution": null,
+  "environment": null,
+  "batch_size": 4,
+  "quantization": "not_applicable",
+  "sequence_length": 0,
+  "num_runs": 50,
+  "extra": {
+    "clock": "virtual_seconds",
+    "service_model": "one token per request per fixed batch step",
+    "model_loaded": false,
+    "scheduler": "round_robin",
+    "scheduler_options": {
+      "max_batch_size": 4
+    },
+    "step_seconds": 0.01,
+    "elapsed_virtual_seconds": 10.300557707193656,
+    "workload": {
+      "num_users": 4,
+      "arrival_pattern": "uniform",
+      "arrival_rate": 50.0,
+      "prompt_length_min": 100,
+      "prompt_length_max": 3000,
+      "output_length_min": 10,
+      "output_length_max": 150,
+      "duration_seconds": 1,
+      "priority_levels": 3,
+      "priority_weights": [
+        0.6,
+        0.3,
+        0.1
+      ],
+      "deadline_min_ms": 200.0,
+      "deadline_max_ms": 2000.0,
+      "burst_rate": 100.0,
+      "burst_duration": 5.0,
+      "burst_interval": 30.0,
+      "seed": 42
+    },
+    "request_records": [
+      {
+        "request_id": "req_000001",
+        "arrival_s": 0.018100043020890667,
+        "first_token_s": 0.030557707193831538,
+        "completion_s": 1.790557707193833,
+        "tokens": 33,
+        "priority": 0,
+        "deadline_ms": 1109.6395185860524
+      },
+      {
+        "request_id": "req_000009",
+        "arrival_s": 0.17811918887775227,
+        "first_token_s": 0.23055770719383162,
+        "completion_s": 1.860557707193833,
+        "tokens": 24,
+        "priority": 0,
+        "deadline_ms": 257.78043902726796
+      },
+      {
+        "request_id": "req_000013",
+        "arrival_s": 0.25879535060274655,
+        "first_token_s": 0.3505577071938317,
+        "completion_s": 2.7805577071938163,
+        "tokens": 26,
+        "priority": 0,
+        "deadline_ms": 1272.5991710500305
+      },
+      {
+        "request_id": "req_000034",
+        "arrival_s": 0.6795141375088337,
+        "first_token_s": 0.9905577071938323,
+        "completion_s": 2.9605577071938125,
+        "tokens": 20,
+        "priority": 1,
+        "deadline_ms": 954.6048476045704
+      },
+      {
+        "request_id": "req_000031",
+        "arrival_s": 0.6209189271467754,
+        "first_token_s": 0.9105577071938322,
+        "completion_s": 3.3405577071938044,
+        "tokens": 24,
+        "priority": 0,
+        "deadline_ms": 1175.9513624736937
+      },
+      {
+        "request_id": "req_000023",
+        "arrival_s": 0.45862191799924723,
+        "first_token_s": 0.650557707193832,
+        "completion_s": 3.4405577071938023,
+        "tokens": 28,
+        "priority": 0,
+        "deadline_ms": 701.2590751361845
+      },
+      {
+        "request_id": "req_000033",
+        "arrival_s": 0.6618924630559178,
+        "first_token_s": 0.9705577071938323,
+        "completion_s": 3.8605577071937933,
+        "tokens": 27,
+        "priority": 1,
+        "deadline_ms": 623.3670110016761
+      },
+      {
+        "request_id": "req_000003",
+        "arrival_s": 0.05889284295259529,
+        "first_token_s": 0.07055770719383155,
+        "completion_s": 4.01055770719379,
+        "tokens": 49,
+        "priority": 0,
+        "deadline_ms": 1574.2894322117431
+      },
+      {
+        "request_id": "req_000014",
+        "arrival_s": 0.28059953775111807,
+        "first_token_s": 0.4105577071938318,
+        "completion_s": 4.290557707193784,
+        "tokens": 39,
+        "priority": 1,
+        "deadline_ms": 1166.5465947358311
+      },
+      {
+        "request_id": "req_000041",
+        "arrival_s": 0.818183297534623,
+        "first_token_s": 1.1905577071938325,
+        "completion_s": 4.860557707193772,
+        "tokens": 33,
+        "priority": 1,
+        "deadline_ms": 1692.8265608699946
+      },
+      {
+        "request_id": "req_000019",
+        "arrival_s": 0.3780259950387123,
+        "first_token_s": 0.5305577071938319,
+        "completion_s": 4.920557707193771,
+        "tokens": 42,
+        "priority": 0,
+        "deadline_ms": 1055.5082805777165
+      },
+      {
+        "request_id": "req_000047",
+        "arrival_s": 0.9391118944124409,
+        "first_token_s": 1.3705577071938326,
+        "completion_s": 5.390557707193761,
+        "tokens": 37,
+        "priority": 0,
+        "deadline_ms": 269.7042937984156
+      },
+      {
+        "request_id": "req_000002",
+        "arrival_s": 0.03910011727347648,
+        "first_token_s": 0.05055770719383154,
+        "completion_s": 5.4005577071937605,
+        "tokens": 66,
+        "priority": 0,
+        "deadline_ms": 700.7432748151929
+      },
+      {
+        "request_id": "req_000000",
+        "arrival_s": 0.0005577071938315348,
+        "first_token_s": 0.010557707193831535,
+        "completion_s": 5.44055770719376,
+        "tokens": 72,
+        "priority": 0,
+        "deadline_ms": 1525.6481854952224
+      },
+      {
+        "request_id": "req_000039",
+        "arrival_s": 0.7803094085810274,
+        "first_token_s": 1.1305577071938324,
+        "completion_s": 5.610557707193756,
+        "tokens": 44,
+        "priority": 0,
+        "deadline_ms": 1801.4828726102764
+      },
+      {
+        "request_id": "req_000043",
+        "arrival_s": 0.8591575518544089,
+        "first_token_s": 1.2505577071938325,
+        "completion_s": 6.050557707193747,
+        "tokens": 48,
+        "priority": 0,
+        "deadline_ms": 1702.2710357948301
+      },
+      {
+        "request_id": "req_000006",
+        "arrival_s": 0.12156871827081939,
+        "first_token_s": 0.17055770719383156,
+        "completion_s": 6.230557707193743,
+        "tokens": 68,
+        "priority": 1,
+        "deadline_ms": 1973.3987371893638
+      },
+      {
+        "request_id": "req_000042",
+        "arrival_s": 0.8389115931026065,
+        "first_token_s": 1.2305577071938325,
+        "completion_s": 6.38055770719374,
+        "tokens": 51,
+        "priority": 1,
+        "deadline_ms": 1193.0247580275043
+      },
+      {
+        "request_id": "req_000046",
+        "arrival_s": 0.9184040057176394,
+        "first_token_s": 1.3505577071938326,
+        "completion_s": 6.7605577071937315,
+        "tokens": 55,
+        "priority": 1,
+        "deadline_ms": 244.6154514167397
+      },
+      {
+        "request_id": "req_000020",
+        "arrival_s": 0.4012232770073313,
+        "first_token_s": 0.5905577071938319,
+        "completion_s": 6.800557707193731,
+        "tokens": 64,
+        "priority": 2,
+        "deadline_ms": 1559.47735394445
+      },
+      {
+        "request_id": "req_000029",
+        "arrival_s": 0.5804149041254677,
+        "first_token_s": 0.8305577071938322,
+        "completion_s": 7.0405577071937255,
+        "tokens": 64,
+        "priority": 1,
+        "deadline_ms": 1824.3971579189877
+      },
+      {
+        "request_id": "req_000022",
+        "arrival_s": 0.4393610020660721,
+        "first_token_s": 0.630557707193832,
+        "completion_s": 7.140557707193723,
+        "tokens": 68,
+        "priority": 0,
+        "deadline_ms": 212.94351017316836
+      },
+      {
+        "request_id": "req_000018",
+        "arrival_s": 0.3612377218267113,
+        "first_token_s": 0.5305577071938319,
+        "completion_s": 7.31055770719372,
+        "tokens": 71,
+        "priority": 0,
+        "deadline_ms": 1780.417278567273
+      },
+      {
+        "request_id": "req_000005",
+        "arrival_s": 0.10070679794969165,
+        "first_token_s": 0.13055770719383153,
+        "completion_s": 7.610557707193713,
+        "tokens": 85,
+        "priority": 1,
+        "deadline_ms": 1313.3355542556428
+      },
+      {
+        "request_id": "req_000035",
+        "arrival_s": 0.7002081625250932,
+        "first_token_s": 1.0105577071938323,
+        "completion_s": 8.190557707193701,
+        "tokens": 77,
+        "priority": 0,
+        "deadline_ms": 1409.0424013279483
+      },
+      {
+        "request_id": "req_000010",
+        "arrival_s": 0.1988745518992144,
+        "first_token_s": 0.27055770719383165,
+        "completion_s": 8.2105577071937,
+        "tokens": 90,
+        "priority": 0,
+        "deadline_ms": 1098.616267086099
+      },
+      {
+        "request_id": "req_000016",
+        "arrival_s": 0.3188817624881628,
+        "first_token_s": 0.4505577071938318,
+        "completion_s": 8.2105577071937,
+        "tokens": 86,
+        "priority": 1,
+        "deadline_ms": 1113.7931875597415
+      },
+      {
+        "request_id": "req_000037",
+        "arrival_s": 0.7404740790094573,
+        "first_token_s": 1.0705577071938324,
+        "completion_s": 8.2205577071937,
+        "tokens": 77,
+        "priority": 0,
+        "deadline_ms": 828.2159029361271
+      },
+      {
+        "request_id": "req_000004",
+        "arrival_s": 0.08094588485665605,
+        "first_token_s": 0.11055770719383153,
+        "completion_s": 8.300557707193699,
+        "tokens": 98,
+        "priority": 1,
+        "deadline_ms": 1652.8308918938844
+      },
+      {
+        "request_id": "req_000049",
+        "arrival_s": 0.9794593287158809,
+        "first_token_s": 1.4305577071938327,
+        "completion_s": 8.590557707193692,
+        "tokens": 81,
+        "priority": 1,
+        "deadline_ms": 1940.40038728705
+      },
+      {
+        "request_id": "req_000007",
+        "arrival_s": 0.13834775533051769,
+        "first_token_s": 0.17055770719383156,
+        "completion_s": 8.640557707193691,
+        "tokens": 103,
+        "priority": 0,
+        "deadline_ms": 839.4872604095387
+      },
+      {
+        "request_id": "req_000048",
+        "arrival_s": 0.9605427377770581,
+        "first_token_s": 1.4105577071938327,
+        "completion_s": 8.810557707193688,
+        "tokens": 88,
+        "priority": 1,
+        "deadline_ms": 1768.3814645534148
+      },
+      {
+        "request_id": "req_000026",
+        "arrival_s": 0.5183709833735207,
+        "first_token_s": 0.7505577071938321,
+        "completion_s": 8.910557707193686,
+        "tokens": 96,
+        "priority": 1,
+        "deadline_ms": 396.6842580406472
+      },
+      {
+        "request_id": "req_000025",
+        "arrival_s": 0.49934637818045063,
+        "first_token_s": 0.710557707193832,
+        "completion_s": 9.050557707193683,
+        "tokens": 100,
+        "priority": 0,
+        "deadline_ms": 1040.644402466015
+      },
+      {
+        "request_id": "req_000040",
+        "arrival_s": 0.80081828734486,
+        "first_token_s": 1.1905577071938325,
+        "completion_s": 9.230557707193679,
+        "tokens": 97,
+        "priority": 0,
+        "deadline_ms": 1341.6283259931436
+      },
+      {
+        "request_id": "req_000045",
+        "arrival_s": 0.8989311635454446,
+        "first_token_s": 1.3105577071938326,
+        "completion_s": 9.310557707193677,
+        "tokens": 100,
+        "priority": 1,
+        "deadline_ms": 1791.4424626118162
+      },
+      {
+        "request_id": "req_000044",
+        "arrival_s": 0.8783191679076949,
+        "first_token_s": 1.2905577071938326,
+        "completion_s": 9.430557707193675,
+        "tokens": 103,
+        "priority": 1,
+        "deadline_ms": 1633.020148798475
+      },
+      {
+        "request_id": "req_000015",
+        "arrival_s": 0.30017976592241286,
+        "first_token_s": 0.4105577071938318,
+        "completion_s": 9.720557707193668,
+        "tokens": 121,
+        "priority": 0,
+        "deadline_ms": 205.84156898311272
+      },
+      {
+        "request_id": "req_000027",
+        "arrival_s": 0.5383868655073341,
+        "first_token_s": 0.7705577071938321,
+        "completion_s": 9.770557707193667,
+        "tokens": 118,
+        "priority": 0,
+        "deadline_ms": 1032.7305231217413
+      },
+      {
+        "request_id": "req_000038",
+        "arrival_s": 0.7614468276012435,
+        "first_token_s": 1.1305577071938324,
+        "completion_s": 9.990557707193663,
+        "tokens": 122,
+        "priority": 1,
+        "deadline_ms": 1466.3718651572676
+      },
+      {
+        "request_id": "req_000012",
+        "arrival_s": 0.2381061438787354,
+        "first_token_s": 0.3305577071938317,
+        "completion_s": 10.010557707193662,
+        "tokens": 136,
+        "priority": 0,
+        "deadline_ms": 284.80947576452223
+      },
+      {
+        "request_id": "req_000030",
+        "arrival_s": 0.6012285130930978,
+        "first_token_s": 0.8905577071938322,
+        "completion_s": 10.020557707193662,
+        "tokens": 126,
+        "priority": 0,
+        "deadline_ms": 1453.8647064802926
+      },
+      {
+        "request_id": "req_000036",
+        "arrival_s": 0.7213176186570123,
+        "first_token_s": 1.0705577071938324,
+        "completion_s": 10.060557707193661,
+        "tokens": 127,
+        "priority": 1,
+        "deadline_ms": 1213.3885621501029
+      },
+      {
+        "request_id": "req_000024",
+        "arrival_s": 0.48182885228882727,
+        "first_token_s": 0.710557707193832,
+        "completion_s": 10.060557707193661,
+        "tokens": 131,
+        "priority": 0,
+        "deadline_ms": 1051.3512973002685
+      },
+      {
+        "request_id": "req_000008",
+        "arrival_s": 0.15968768727874108,
+        "first_token_s": 0.2105577071938316,
+        "completion_s": 10.15055770719366,
+        "tokens": 146,
+        "priority": 1,
+        "deadline_ms": 494.1244887714711
+      },
+      {
+        "request_id": "req_000011",
+        "arrival_s": 0.2200214211524134,
+        "first_token_s": 0.29055770719383167,
+        "completion_s": 10.180557707193659,
+        "tokens": 147,
+        "priority": 0,
+        "deadline_ms": 1252.254782402373
+      },
+      {
+        "request_id": "req_000032",
+        "arrival_s": 0.640144912365819,
+        "first_token_s": 0.9305577071938322,
+        "completion_s": 10.200557707193658,
+        "tokens": 138,
+        "priority": 2,
+        "deadline_ms": 1156.0270434869744
+      },
+      {
+        "request_id": "req_000021",
+        "arrival_s": 0.420792557579953,
+        "first_token_s": 0.610557707193832,
+        "completion_s": 10.200557707193658,
+        "tokens": 142,
+        "priority": 0,
+        "deadline_ms": 646.2301045988143
+      },
+      {
+        "request_id": "req_000017",
+        "arrival_s": 0.34035706273550365,
+        "first_token_s": 0.47055770719383183,
+        "completion_s": 10.230557707193658,
+        "tokens": 145,
+        "priority": 2,
+        "deadline_ms": 1278.1002520284123
+      },
+      {
+        "request_id": "req_000028",
+        "arrival_s": 0.56138997746539,
+        "first_token_s": 0.8305577071938322,
+        "completion_s": 10.300557707193656,
+        "tokens": 148,
+        "priority": 1,
+        "deadline_ms": 1944.1932631125524
+      }
+    ],
+    "scheduler_stats": {
+      "total_completed": 50,
+      "active": 0,
+      "pending": 0,
+      "avg_ttft": 0.21915497020680744,
+      "avg_latency": 6.815954970206695,
+      "total_tokens": 4081
+    }
+  }
+}

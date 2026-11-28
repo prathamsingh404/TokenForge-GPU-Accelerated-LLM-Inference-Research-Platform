@@ -141,10 +141,10 @@ class PipelineParallelSimulator:
             num_layers=num_layers,
         )
 
-        if num_layers == 0:
-            console.print("[yellow]No transformer layers found for pipeline simulation.[/]")
-            return result
-
+        if self.num_microbatches < 1 or batch_size < self.num_microbatches or batch_size % self.num_microbatches:
+            raise ValueError("Use a batch evenly divisible into nonempty microbatches")
+        if not 1 <= self.pp_degree <= num_layers:
+            raise ValueError("Each pipeline stage requires at least one transformer layer")
         # Partition layers into stages (balanced)
         layers_per_stage = num_layers // self.pp_degree
         extra = num_layers % self.pp_degree
@@ -199,13 +199,13 @@ class PipelineParallelSimulator:
         # where P = pp_degree, M = num_microbatches
         max_stage_ms = max(p.avg_forward_ms for p in stage_profiles)
         total_compute = sum(p.avg_forward_ms for p in stage_profiles) * self.num_microbatches
-        pipeline_time = (self.pp_degree - 1 + self.num_microbatches) * max_stage_ms
+        pipeline_time = sum(p.avg_forward_ms for p in stage_profiles) + (self.num_microbatches - 1) * max_stage_ms
 
         bubble_time = pipeline_time - total_compute / self.pp_degree
         bubble_ratio = bubble_time / pipeline_time if pipeline_time > 0 else 0
 
         # Baseline: all layers on one GPU, full batch
-        baseline_ms = sum(p.avg_forward_ms for p in stage_profiles)
+        baseline_ms = total_compute
 
         result.total_time_ms = pipeline_time
         result.compute_time_ms = total_compute
@@ -270,8 +270,8 @@ class PipelineParallelSimulator:
                         h = out[0]
                     else:
                         h = out
-                except Exception:
-                    break
+                except (TypeError, RuntimeError, ValueError) as exc:
+                    raise RuntimeError(f"Cannot profile stage containing {type(layer).__name__}") from exc
             return h
 
         # Warmup

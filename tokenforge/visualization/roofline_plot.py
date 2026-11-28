@@ -34,6 +34,7 @@ class RooflinePlot:
         kernels: list[dict],
         output_path: Optional[str] = None,
         figsize: tuple[int, int] = (10, 8),
+        title: str = "Roofline Analysis",
     ):
         """
         Render a roofline plot.
@@ -93,7 +94,7 @@ class RooflinePlot:
         
         ax.set_xlabel("Arithmetic Intensity (FLOPs/Byte)", fontsize=12)
         ax.set_ylabel("Performance (TFLOPS)", fontsize=12)
-        ax.set_title("Roofline Analysis", fontsize=14, fontweight="bold")
+        ax.set_title(title, fontsize=14, fontweight="bold")
         
         ax.grid(True, which="both", ls="--", alpha=0.2)
         ax.legend()

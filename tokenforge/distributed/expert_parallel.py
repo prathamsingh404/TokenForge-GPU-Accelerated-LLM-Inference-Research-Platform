@@ -82,6 +82,8 @@ class ExpertParallelSimulator:
         device: str = "cuda",
         dtype: torch.dtype = torch.float16,
     ):
+        if not 1 <= ep_degree <= num_experts or not 1 <= experts_per_token <= num_experts:
+            raise ValueError("Expert and partition counts must fit the expert pool")
         self.num_experts = num_experts
         self.experts_per_token = experts_per_token
         self.ep_degree = ep_degree
@@ -129,6 +131,8 @@ class ExpertParallelSimulator:
         console.print(f"  Experts: {self.num_experts}, Top-K: {self.experts_per_token}, "
                        f"EP: {self.ep_degree}\n")
 
+        if min(batch_size, seq_len, timed_iters) < 1 or warmup_iters < 0 or self.bandwidth_gbps <= 0:
+            raise ValueError("Positive workload, timed iterations and bandwidth required")
         total_tokens = batch_size * seq_len
         assignments = self._simulate_gating(total_tokens)
 
@@ -148,11 +152,11 @@ class ExpertParallelSimulator:
         expert_counts = expert_counts.cpu().tolist()
 
         # Expert-to-GPU mapping
-        experts_per_gpu = self.num_experts // self.ep_degree
+        # Contiguous balanced assignment, including non-divisible expert counts.
 
         profiles = []
         for eid in range(self.num_experts):
-            gpu_id = eid // experts_per_gpu
+            gpu_id = eid * self.ep_degree // self.num_experts
             profiles.append(ExpertProfile(
                 expert_id=eid,
                 gpu_id=gpu_id,
@@ -168,7 +172,7 @@ class ExpertParallelSimulator:
         max_count = counts.max().item()
 
         result.load_imbalance_ratio = max_count / avg_count if avg_count > 0 else 0
-        std_count = counts.std().item()
+        std_count = counts.std(unbiased=False).item()
         result.coefficient_of_variation = std_count / avg_count if avg_count > 0 else 0
 
         # Display load distribution
@@ -194,16 +198,10 @@ class ExpertParallelSimulator:
 
         # Communication: all-to-all exchange
         # Each token that crosses GPU boundaries needs to be transferred
-        cross_gpu_tokens = 0
-        for eid, count in enumerate(expert_counts):
-            expert_gpu = eid // experts_per_gpu
-            # Assume tokens are uniformly distributed across GPUs
-            local_fraction = 1.0 / self.ep_degree
-            remote_tokens = int(count * (1 - local_fraction))
-            cross_gpu_tokens += remote_tokens
-
-        # Bytes: each token sends hidden_size activations in FP16
-        a2a_bytes = cross_gpu_tokens * self.expert_hidden * 2  # FP16
+        cross_gpu_tokens = round(sum(expert_counts) * (1 - 1 / self.ep_degree))
+        # Each remote assignment transfers the input and returns its output.
+        element_bytes = torch.empty((), dtype=self.dtype).element_size()
+        a2a_bytes = 2 * cross_gpu_tokens * self.expert_hidden * element_bytes
         bandwidth_bytes_ms = self.bandwidth_gbps * 1e9 / 8 / 1000
         a2a_time_ms = a2a_bytes / bandwidth_bytes_ms
 
@@ -220,7 +218,8 @@ class ExpertParallelSimulator:
             gpu_loads[p.gpu_id] = gpu_loads.get(p.gpu_id, 0) + p.tokens_received
 
         max_gpu_tokens = max(gpu_loads.values()) if gpu_loads else 0
-        straggler_factor = max_gpu_tokens / avg_count if avg_count > 0 else 1.0
+        mean_gpu_tokens = sum(expert_counts) / self.ep_degree
+        straggler_factor = max_gpu_tokens / mean_gpu_tokens if mean_gpu_tokens else 1.0
 
         result.total_time_ms = result.compute_time_ms * straggler_factor + a2a_time_ms
 

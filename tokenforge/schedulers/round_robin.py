@@ -29,8 +29,14 @@ class RoundRobinScheduler(BaseScheduler):
         quantum: int = 4,
     ):
         super().__init__(max_batch_size, max_tokens_in_batch)
+        if quantum < 1:
+            raise ValueError("quantum must be positive")
         self.quantum = quantum
         self._step_counts: dict[str, int] = {}  # steps since last rotation
+
+    def mark_completed(self, request_id: str):
+        super().mark_completed(request_id)
+        self._step_counts.pop(request_id, None)
 
     def schedule(self) -> ScheduledBatch:
         batch = ScheduledBatch()
@@ -65,9 +71,13 @@ class RoundRobinScheduler(BaseScheduler):
         available_slots = self.max_batch_size - batch.total_size
         while available_slots > 0 and self._waiting:
             req = self._waiting.pop(0)
-            req.status = RequestStatus.PREFILLING
             self._active[req.request_id] = req
-            batch.prefill_requests.append(req)
+            if req.generated_tokens:
+                req.status = RequestStatus.DECODING
+                batch.decode_requests.append(req)
+            else:
+                req.status = RequestStatus.PREFILLING
+                batch.prefill_requests.append(req)
             self._step_counts[req.request_id] = 1
             available_slots -= 1
 

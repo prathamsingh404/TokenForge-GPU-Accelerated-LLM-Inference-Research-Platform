@@ -1,0 +1,311 @@
+{
+  "experiment_name": "inference-fp16-bs1",
+  "model_name": "EleutherAI/gpt-neo-125m",
+  "phase": "inference",
+  "avg_tokens_per_sec": 34.036553489849716,
+  "peak_tokens_per_sec": 38.50263261548983,
+  "end_to_end_latency": {
+    "mean": 0.2371097400027793,
+    "median": 0.24150589999044314,
+    "p50": 0.24150589999044314,
+    "p90": 0.26125934000592677,
+    "p95": 0.2665874199999962,
+    "p99": 0.27084988399525173,
+    "std": 0.024915215882127157,
+    "min": 0.20777800001087599,
+    "max": 0.2719154999940656
+  },
+  "ttft": {
+    "mean": 0.03632800000486895,
+    "median": 0.03728889999911189,
+    "p50": 0.03728889999911189,
+    "p90": 0.043148780014598744,
+    "p95": 0.04479374001966789,
+    "p99": 0.04610970802372322,
+    "std": 0.007151528550970377,
+    "min": 0.027210800006287172,
+    "max": 0.046438700024737045
+  },
+  "time_per_output_token": {
+    "mean": 0.02868310571398719,
+    "median": 0.0284051999998545,
+    "p50": 0.0284051999998545,
+    "p90": 0.03213906857085281,
+    "p95": 0.03317151999965842,
+    "p99": 0.033997481142702915,
+    "std": 0.003571988907775543,
+    "min": 0.0243555857159663,
+    "max": 0.034203971428464035
+  },
+  "gpu_summary": {
+    "avg_util": 6.5,
+    "max_util": 10.0,
+    "avg_vram_mb": 1054.6236979166667,
+    "peak_vram_mb": 1083.69140625,
+    "avg_temperature": 51.666666666666664,
+    "max_temperature": 53.0,
+    "avg_power_w": 18.51,
+    "max_power_w": 25.281,
+    "sample_count": 12,
+    "energy_joules": 22.0556248025175,
+    "snapshots": [
+      {
+        "gpu_util_percent": 0.0,
+        "vram_used_mb": 1048.75390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 50.0,
+        "power_draw_w": 12.725,
+        "clock_mhz": 180.0,
+        "timestamp": 198169.7947496,
+        "wall_time": 1795876777.311323
+      },
+      {
+        "gpu_util_percent": 0.0,
+        "vram_used_mb": 1048.75390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 50.0,
+        "power_draw_w": 12.725,
+        "clock_mhz": 180.0,
+        "timestamp": 198169.9011063,
+        "wall_time": 1795876777.4176767
+      },
+      {
+        "gpu_util_percent": 0.0,
+        "vram_used_mb": 1048.75390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 50.0,
+        "power_draw_w": 12.725,
+        "clock_mhz": 180.0,
+        "timestamp": 198170.0090383,
+        "wall_time": 1795876777.5256085
+      },
+      {
+        "gpu_util_percent": 8.0,
+        "vram_used_mb": 1048.75390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 52.0,
+        "power_draw_w": 15.332,
+        "clock_mhz": 1830.0,
+        "timestamp": 198170.1166746,
+        "wall_time": 1795876777.633246
+      },
+      {
+        "gpu_util_percent": 8.0,
+        "vram_used_mb": 1048.75390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 52.0,
+        "power_draw_w": 15.332,
+        "clock_mhz": 1830.0,
+        "timestamp": 198170.2247955,
+        "wall_time": 1795876777.7413654
+      },
+      {
+        "gpu_util_percent": 8.0,
+        "vram_used_mb": 1049.00390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 52.0,
+        "power_draw_w": 17.971,
+        "clock_mhz": 2775.0,
+        "timestamp": 198170.3328078,
+        "wall_time": 1795876777.8493788
+      },
+      {
+        "gpu_util_percent": 8.0,
+        "vram_used_mb": 1049.00390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 52.0,
+        "power_draw_w": 17.971,
+        "clock_mhz": 2775.0,
+        "timestamp": 198170.4407188,
+        "wall_time": 1795876777.9572895
+      },
+      {
+        "gpu_util_percent": 10.0,
+        "vram_used_mb": 1049.00390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 52.0,
+        "power_draw_w": 22.259,
+        "clock_mhz": 2790.0,
+        "timestamp": 198170.5503505,
+        "wall_time": 1795876778.066921
+      },
+      {
+        "gpu_util_percent": 10.0,
+        "vram_used_mb": 1049.00390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 52.0,
+        "power_draw_w": 22.259,
+        "clock_mhz": 2790.0,
+        "timestamp": 198170.6610217,
+        "wall_time": 1795876778.1775925
+      },
+      {
+        "gpu_util_percent": 10.0,
+        "vram_used_mb": 1049.00390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 52.0,
+        "power_draw_w": 22.259,
+        "clock_mhz": 2790.0,
+        "timestamp": 198170.770751,
+        "wall_time": 1795876778.287321
+      },
+      {
+        "gpu_util_percent": 8.0,
+        "vram_used_mb": 1083.69140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 53.0,
+        "power_draw_w": 25.281,
+        "clock_mhz": 2782.0,
+        "timestamp": 198170.8798682,
+        "wall_time": 1795876778.3964386
+      },
+      {
+        "gpu_util_percent": 8.0,
+        "vram_used_mb": 1083.00390625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 53.0,
+        "power_draw_w": 25.281,
+        "clock_mhz": 2782.0,
+        "timestamp": 198170.9873967,
+        "wall_time": 1795876778.5039675
+      }
+    ]
+  },
+  "total_energy_joules": 22.0556248025175,
+  "joules_per_token": 0.5513906200629375,
+  "tokens_per_watt": 1.8135963210361772,
+  "queue_wait_time": null,
+  "request_completion_distribution": null,
+  "environment": {
+    "gpu_name": "NVIDIA GeForce RTX 5050 Laptop GPU",
+    "gpu_vram_mb": 8123,
+    "gpu_driver_version": "621.40",
+    "gpu_compute_capability": "sm_120",
+    "gpu_sm_count": 20,
+    "cuda_version": "13.0",
+    "cudnn_version": "92000",
+    "pytorch_version": "2.13.0+cu130",
+    "transformers_version": "5.6.2",
+    "python_version": "3.13.15",
+    "os_info": "Windows 11 (AMD64)",
+    "model_name": "EleutherAI/gpt-neo-125m",
+    "quantization": "fp16",
+    "tokenforge_version": "0.2.0",
+    "git_commit_hash": "95cc11c",
+    "git_branch": "main",
+    "git_is_dirty": true,
+    "timestamp": "2026-11-28T14:39:38.770378+00:00",
+    "timestamp_unix": 1795876778.770378,
+    "config": {
+      "prompt": "The capital of France is",
+      "max_new_tokens": 8,
+      "revision": "21def0189f5705e2521767faed922f1f15e7d7db",
+      "backend": "transformers.generate",
+      "do_sample": false,
+      "observed_dtype": "torch.float16",
+      "warmup_runs": 2,
+      "timed_runs": 5,
+      "cooldown_seconds": 2.0,
+      "batch_size": 1
+    }
+  },
+  "batch_size": 1,
+  "quantization": "fp16",
+  "sequence_length": 5,
+  "num_runs": 5,
+  "extra": {
+    "timings": [
+      {
+        "total_time_s": 0.24150589999044314,
+        "tokens_generated": 8,
+        "time_to_first_token_s": 0.03821389999939129,
+        "input_tokens": 5,
+        "output_token_ids": [
+          [
+            262,
+            3139,
+            286,
+            262,
+            7526,
+            286,
+            4881,
+            13
+          ]
+        ]
+      },
+      {
+        "total_time_s": 0.20777800001087599,
+        "tokens_generated": 8,
+        "time_to_first_token_s": 0.03728889999911189,
+        "input_tokens": 5,
+        "output_token_ids": [
+          [
+            262,
+            3139,
+            286,
+            262,
+            7526,
+            286,
+            4881,
+            13
+          ]
+        ]
+      },
+      {
+        "total_time_s": 0.21907419999479316,
+        "tokens_generated": 8,
+        "time_to_first_token_s": 0.027210800006287172,
+        "input_tokens": 5,
+        "output_token_ids": [
+          [
+            262,
+            3139,
+            286,
+            262,
+            7526,
+            286,
+            4881,
+            13
+          ]
+        ]
+      },
+      {
+        "total_time_s": 0.24527510002371855,
+        "tokens_generated": 8,
+        "time_to_first_token_s": 0.046438700024737045,
+        "input_tokens": 5,
+        "output_token_ids": [
+          [
+            262,
+            3139,
+            286,
+            262,
+            7526,
+            286,
+            4881,
+            13
+          ]
+        ]
+      },
+      {
+        "total_time_s": 0.2719154999940656,
+        "tokens_generated": 8,
+        "time_to_first_token_s": 0.032487699994817376,
+        "input_tokens": 5,
+        "output_token_ids": [
+          [
+            262,
+            3139,
+            286,
+            262,
+            7526,
+            286,
+            4881,
+            13
+          ]
+        ]
+      }
+    ],
+    "experiment_id": "a69f783c97ce"
+  }
+}

@@ -29,15 +29,15 @@ def _run_static_baseline(
     """Run all prompts using static batching."""
     batcher = StaticBatcher(model, tokenizer, batch_size=batch_size)
     start = time.monotonic()
-    outputs, total_time = batcher.process(prompts, max_new_tokens=max_new_tokens)
+    batcher.process(prompts, max_new_tokens=max_new_tokens)
     end = time.monotonic()
 
-    total_tokens = sum(len(tokenizer.encode(o)) for o in outputs)
+    total_tokens = batcher.last_generated_tokens
 
     return {
         "total_time": end - start,
         "total_tokens": total_tokens,
-        "throughput": total_tokens / max(total_time, 1e-9),
+        "throughput": total_tokens / max(end - start, 1e-9),
         "num_requests": len(prompts),
     }
 

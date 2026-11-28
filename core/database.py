@@ -75,6 +75,7 @@ class ExperimentDB:
 
     def __init__(self, db_path: Optional[Path] = None):
         self.db_path = db_path or get_config().db_path
+        self._batch_write = False
         self._conn: Optional[sqlite3.Connection] = None
 
     def connect(self) -> "ExperimentDB":
@@ -102,6 +103,18 @@ class ExperimentDB:
             raise RuntimeError("Database not connected. Use `with ExperimentDB() as db:`")
         return self._conn
 
+    @contextmanager
+    def transaction(self):
+        """Commit all records for a run together, including its GPU samples."""
+        if self._batch_write:
+            raise RuntimeError("Nested experiment transactions are unsupported")
+        with self.conn:
+            self._batch_write = True
+            try:
+                yield
+            finally:
+                self._batch_write = False
+
     # --- Experiments ---
 
     def create_experiment(
@@ -127,7 +140,8 @@ class ExperimentDB:
                 _now_iso(),
             ),
         )
-        self.conn.commit()
+        if not self._batch_write:
+            self.conn.commit()
         return exp_id
 
     def record_metric(
@@ -142,7 +156,8 @@ class ExperimentDB:
                VALUES (?, ?, ?, ?, ?)""",
             (experiment_id, metric_name, value, unit, _now_iso()),
         )
-        self.conn.commit()
+        if not self._batch_write:
+            self.conn.commit()
 
     def record_metrics_batch(
         self,
@@ -159,7 +174,8 @@ class ExperimentDB:
                VALUES (?, ?, ?, ?, ?)""",
             rows,
         )
-        self.conn.commit()
+        if not self._batch_write:
+            self.conn.commit()
 
     def record_gpu_snapshot(
         self,
@@ -169,7 +185,8 @@ class ExperimentDB:
         vram_total_mb: float,
         temperature: float,
         power_draw: float,
-        clock_mhz: float = 0.0,
+        clock_mhz: Optional[float] = None,
+        sampled_at: Optional[float] = None,
     ):
         self.conn.execute(
             """INSERT INTO gpu_snapshots
@@ -178,10 +195,12 @@ class ExperimentDB:
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 experiment_id, gpu_util, vram_used_mb, vram_total_mb,
-                temperature, power_draw, clock_mhz, _now_iso(),
+                temperature, power_draw, clock_mhz,
+                datetime.fromtimestamp(sampled_at, timezone.utc).isoformat() if sampled_at is not None else _now_iso(),
             ),
         )
-        self.conn.commit()
+        if not self._batch_write:
+            self.conn.commit()
 
     # --- Queries ---
 
@@ -241,7 +260,8 @@ class ExperimentDB:
 
     def delete_experiment(self, exp_id: str):
         self.conn.execute("DELETE FROM experiments WHERE id = ?", (exp_id,))
-        self.conn.commit()
+        if not self._batch_write:
+            self.conn.commit()
 
 
 if __name__ == "__main__":

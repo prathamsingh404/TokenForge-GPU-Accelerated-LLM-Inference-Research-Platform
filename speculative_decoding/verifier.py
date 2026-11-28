@@ -8,6 +8,8 @@ which draft tokens to accept. Accepted tokens are kept; the first
 rejected token is replaced with the target model's choice.
 """
 
+import math
+
 import torch
 from typing import Optional
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -78,58 +80,35 @@ class TargetVerifier:
         prompt_len = input_ids.shape[1]
         relevant_logits = target_logits[:, prompt_len - 1 : prompt_len + K - 1, :]
 
-        if temperature > 0:
-            target_probs = torch.softmax(relevant_logits.squeeze(0) / temperature, dim=-1)
+        if not math.isfinite(temperature) or temperature < 0:
+            raise ValueError("temperature must be finite and nonnegative")
+        logits = relevant_logits.squeeze(0).float()
+        if draft_probs.shape != logits.shape:
+            raise ValueError("Draft and target must share their token distribution dimensions")
+        emitted = []
+        if temperature == 0:
+            predictions = logits.argmax(dim=-1)
+            for i in range(K):
+                emitted.append(predictions[i])
+                if candidate_tokens[0, i] != predictions[i]:
+                    return torch.stack(emitted).unsqueeze(0), i
+            bonus = target_logits[0, -1].argmax()
         else:
-            target_probs = torch.softmax(relevant_logits.squeeze(0), dim=-1)
-
-        # Rejection sampling: accept token i if
-        # target_prob[token_i] / draft_prob[token_i] >= uniform(0,1)
-        accepted = []
-        num_accepted = 0
-
-        for i in range(K):
-            token = candidate_tokens[0, i].item()
-            p_target = target_probs[i, token].item()
-            p_draft = draft_probs[i, token].item()
-
-            # Acceptance probability
-            if p_draft > 0:
-                accept_ratio = min(1.0, p_target / p_draft)
-            else:
-                accept_ratio = 1.0 if p_target > 0 else 0.0
-
-            r = torch.rand(1).item()
-            if r < accept_ratio:
-                accepted.append(token)
-                num_accepted += 1
-            else:
-                # Reject: sample from adjusted distribution
-                # p_adjusted = max(0, p_target - p_draft) / Z
-                adjusted = torch.clamp(target_probs[i] - draft_probs[i], min=0)
-                adjusted_sum = adjusted.sum()
-                if adjusted_sum > 0:
-                    adjusted = adjusted / adjusted_sum
-                    corrected_token = torch.multinomial(adjusted, 1).item()
-                else:
-                    corrected_token = torch.argmax(target_probs[i]).item()
-
-                accepted.append(corrected_token)
-                num_accepted += 1
-                break  # Stop at first rejection
-
-        if num_accepted == K:
-            # All accepted — bonus: sample one more from target
-            final_logits = target_logits[:, -1, :]
-            if temperature > 0:
-                final_probs = torch.softmax(final_logits / temperature, dim=-1)
-            else:
-                final_probs = torch.softmax(final_logits, dim=-1)
-            bonus_token = torch.argmax(final_probs, dim=-1).item()
-            accepted.append(bonus_token)
-
-        accepted_tensor = torch.tensor([accepted], device=self.device)
-        return accepted_tensor, num_accepted
+            target_probs = torch.softmax(logits / temperature, dim=-1)
+            for i in range(K):
+                token = candidate_tokens[0, i]
+                # The proposal was drawn from q, hence q(token) > 0.
+                q = draft_probs[i, token]
+                p = target_probs[i, token]
+                if torch.rand((), device=p.device) * q >= p:
+                    residual = (target_probs[i] - draft_probs[i]).clamp_min(0)
+                    emitted.append(torch.multinomial(residual, 1)[0])
+                    return torch.stack(emitted).unsqueeze(0), i
+                emitted.append(token)
+            bonus_probs = torch.softmax(target_logits[0, -1].float() / temperature, dim=-1)
+            bonus = torch.multinomial(bonus_probs, 1)[0]
+        emitted.append(bonus)
+        return torch.stack(emitted).unsqueeze(0), K
 
     def cleanup(self):
         del self.model, self.tokenizer

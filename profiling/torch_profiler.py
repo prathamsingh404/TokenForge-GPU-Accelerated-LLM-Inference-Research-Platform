@@ -56,7 +56,8 @@ def profile_inference(
         model.generate(**inputs, max_new_tokens=4, do_sample=False)
 
     # Profile
-    trace_path = output_dir / f"trace_{model_name.replace('/', '_')}"
+    from uuid import uuid4
+    trace_path = output_dir / f"trace_{Path(model_name).name}_{uuid4().hex[:12]}"
 
     with profile(
         activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA],
@@ -71,16 +72,12 @@ def profile_inference(
     # Analyze results
     key_averages = prof.key_averages()
 
-    # Build summary
-    cuda_time_total = sum(
-        getattr(evt, 'cuda_time_total', getattr(evt, 'cpu_time_total', 0)) for evt in key_averages
-        if getattr(evt, 'cuda_time_total', getattr(evt, 'cpu_time_total', 0)) > 0
-    )
-
-    top_kernels = sorted(
-        [e for e in key_averages if e.cuda_time_total > 0],
-        key=lambda e: -e.cuda_time_total,
-    )[:20]
+    device_events = [e for e in key_averages
+                     if e.device_type == torch.autograd.DeviceType.CUDA and e.self_device_time_total > 0]
+    if not device_events:
+        raise RuntimeError(f"Profiler recorded no CUDA kernel events. Inspect CUPTI support and {trace_path}")
+    cuda_time_total = sum(e.self_device_time_total for e in device_events)
+    top_kernels = sorted(device_events, key=lambda e: -e.self_device_time_total)[:20]
 
     # Display
     table = Table(title="Top CUDA Kernels by Time", show_header=True)
@@ -91,11 +88,11 @@ def profile_inference(
     table.add_column("Avg (μs)", justify="right")
 
     for evt in top_kernels:
-        pct = (evt.cuda_time_total / cuda_time_total * 100) if cuda_time_total > 0 else 0
-        avg_us = evt.cuda_time_total / max(evt.count, 1)
+        pct = (evt.self_device_time_total / cuda_time_total * 100) if cuda_time_total > 0 else 0
+        avg_us = evt.self_device_time_total / max(evt.count, 1)
         table.add_row(
             evt.key[:50],
-            f"{evt.cuda_time_total / 1000:.2f}",
+            f"{evt.self_device_time_total / 1000:.2f}",
             f"{pct:.1f}%",
             str(evt.count),
             f"{avg_us:.1f}",
@@ -106,7 +103,7 @@ def profile_inference(
     console.print("[dim]Open in chrome://tracing or TensorBoard[/]")
 
     # Categorize by operation type
-    categories = _categorize_kernels(top_kernels, cuda_time_total)
+    categories = _categorize_kernels(device_events, cuda_time_total)
 
     del model, tokenizer
     torch.cuda.empty_cache()
@@ -115,7 +112,7 @@ def profile_inference(
         "trace_path": str(trace_path),
         "total_cuda_time_ms": cuda_time_total / 1000,
         "top_kernels": [
-            {"name": e.key, "cuda_ms": e.cuda_time_total / 1000, "calls": e.count}
+            {"name": e.key, "cuda_ms": e.self_device_time_total / 1000, "calls": e.count}
             for e in top_kernels
         ],
         "categories": categories,
@@ -135,7 +132,7 @@ def _categorize_kernels(kernels, total_time: float) -> dict:
 
     for evt in kernels:
         name = evt.key.lower()
-        time_ms = evt.cuda_time_total / 1000
+        time_ms = evt.self_device_time_total / 1000
 
         if any(k in name for k in ["gemm", "matmul", "mm_", "cublas", "attention", "bmm"]):
             categories["Attention/GEMM"] += time_ms

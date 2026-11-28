@@ -29,7 +29,7 @@ REQUIRED_PACKAGES = {
 }
 
 OPTIONAL_PACKAGES = {
-    "triton": "Triton (GPU kernel compiler — Linux/WSL only)",
+    "triton": "Triton (optional GPU kernel compiler)",
 }
 
 
@@ -63,7 +63,7 @@ def check_cuda():
 
         dev = torch.cuda.get_device_properties(0)
         print(f"  GPU: {dev.name}")
-        print(f"  VRAM: {dev.total_mem // (1024**2)} MB")
+        print(f"  VRAM: {dev.total_memory // (1024**2)} MB")
         print(f"  Compute Capability: {dev.major}.{dev.minor}")
         print(f"  CUDA Version: {torch.version.cuda}")
         print(f"  SM Count: {dev.multi_processor_count}")
@@ -83,7 +83,7 @@ def check_node():
         print(f"  Node.js: {version} — OK")
         return True
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        print("  Node.js: NOT INSTALLED (needed for dashboard frontend)")
+        print("  Node.js: NOT INSTALLED")
         return False
 
 
@@ -111,7 +111,7 @@ def main():
     for pkg, desc in OPTIONAL_PACKAGES.items():
         check_package(pkg, desc)
 
-    print("\n[5/5] Node.js (for dashboard)")
+    print("\n[5/5] Optional Node.js")
     check_node()
 
     print("\n" + "=" * 60)

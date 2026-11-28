@@ -28,6 +28,11 @@ class ArrivalEvent:
     request_index: int
 
 
+def _validate(rate, duration):
+    if not math.isfinite(rate) or rate < 0 or not math.isfinite(duration) or duration < 0:
+        raise ValueError("Rates and duration must be finite and nonnegative")
+
+
 def poisson_arrivals(
     rate: float,
     duration: float,
@@ -44,6 +49,9 @@ def poisson_arrivals(
     Returns:
         Sorted list of ArrivalEvent with timestamps.
     """
+    _validate(rate, duration)
+    if rate == 0:
+        return []
     rng = random.Random(seed)
     events = []
     t = 0.0
@@ -75,8 +83,13 @@ def uniform_arrivals(
         jitter: Random jitter as fraction of inter-arrival time (0.0-1.0).
         seed: Random seed for reproducibility.
     """
+    _validate(rate, duration)
+    if rate == 0:
+        return []
     rng = random.Random(seed)
-    interval = 1.0 / rate if rate > 0 else duration
+    if not 0 <= jitter <= 1:
+        raise ValueError("jitter must be between zero and one")
+    interval = 1.0 / rate
     events = []
     t = 0.0
     idx = 0
@@ -112,22 +125,28 @@ def burst_arrivals(
         burst_interval: Time between burst starts (seconds).
         seed: Random seed for reproducibility.
     """
+    _validate(base_rate, duration)
+    _validate(burst_rate, duration)
+    if not math.isfinite(burst_interval) or not 0 < burst_interval:
+        raise ValueError("burst_interval must be positive and finite")
+    if not 0 <= burst_duration <= burst_interval or not math.isfinite(burst_duration):
+        raise ValueError("burst_duration must lie within one interval")
     rng = random.Random(seed)
     events = []
-    t = 0.0
-    idx = 0
-
-    while t < duration:
-        # Determine if we're in a burst phase
-        cycle_pos = t % burst_interval
-        in_burst = cycle_pos < burst_duration
-        rate = burst_rate if in_burst else base_rate
-
-        inter_arrival = -math.log(1.0 - rng.random()) / rate
-        t += inter_arrival
-        if t < duration:
-            events.append(ArrivalEvent(timestamp=t, request_index=idx))
-            idx += 1
+    cycle = 0
+    while cycle * burst_interval < duration:
+        start = cycle * burst_interval
+        for left, right, rate in (
+            (start, start + burst_duration, burst_rate),
+            (start + burst_duration, start + burst_interval, base_rate),
+        ):
+            end = min(right, duration)
+            if rate and left < end:
+                t = left + rng.expovariate(rate)
+                while t < end:
+                    events.append(ArrivalEvent(t, len(events)))
+                    t += rng.expovariate(rate)
+        cycle += 1
 
     return events
 
@@ -143,6 +162,10 @@ def trace_arrivals(
         timestamps: List of arrival times in seconds.
         time_scale: Scaling factor (< 1.0 = faster, > 1.0 = slower).
     """
+    if not math.isfinite(time_scale) or time_scale <= 0:
+        raise ValueError("time_scale must be positive and finite")
+    if any(not math.isfinite(ts) or ts < 0 for ts in timestamps):
+        raise ValueError("timestamps must be finite and nonnegative")
     events = []
     for idx, ts in enumerate(sorted(timestamps)):
         events.append(ArrivalEvent(

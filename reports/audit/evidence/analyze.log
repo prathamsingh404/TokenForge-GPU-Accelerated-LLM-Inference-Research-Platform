@@ -1,0 +1,28 @@
+
+TokenForge Analyzer
+
+inference-fp16-bs1 | EleutherAI/gpt-neo-125m | inference
+┌──────────────────┬──────────────────────┬────────────┐
+│ Recorded metric  │ Value                │ Unit       │
+├──────────────────┼──────────────────────┼────────────┤
+│ throughput_avg   │ 34.036553489849716   │ tokens/sec │
+│ throughput_peak  │ 38.50263261548983    │ tokens/sec │
+│ e2e_latency_mean │ 0.2371097400027793   │ seconds    │
+│ e2e_latency_p95  │ 0.2665874199999962   │ seconds    │
+│ e2e_latency_p99  │ 0.27084988399525173  │ seconds    │
+│ e2e_latency_std  │ 0.024915215882127157 │ seconds    │
+│ ttft_mean        │ 0.03632800000486895  │ seconds    │
+│ ttft_p95         │ 0.04479374001966789  │ seconds    │
+│ ttft_p99         │ 0.04610970802372322  │ seconds    │
+│ gpu_util_avg     │ 6.5                  │ percent    │
+│ gpu_util_max     │ 10.0                 │ percent    │
+│ vram_avg_mb      │ 1054.6236979166667   │ MB         │
+│ vram_peak_mb     │ 1083.69140625        │ MB         │
+│ temp_max_c       │ 53.0                 │ celsius    │
+│ power_avg_w      │ 18.51                │ watts      │
+│ power_max_w      │ 25.281               │ watts      │
+└──────────────────┴──────────────────────┴────────────┘
+To test a batching effect, repeat the same prompt, output length and precision 
+at a larger batch size.
+To test quantization, compare peak memory, generated-token quality and runtime 
+on the same inputs.

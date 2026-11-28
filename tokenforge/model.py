@@ -11,13 +11,13 @@ Usage:
     result = model.generate("Explain attention mechanisms.")
 """
 
-import time
 from dataclasses import dataclass, field
 from typing import Optional
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, AutoConfig
 
+from core.generation import timed_generate
 from tokenforge.model_registry import detect_architecture, ArchitectureInfo
 
 
@@ -75,6 +75,7 @@ class TokenForgeModel:
         device: str = "auto",
         trust_remote_code: bool = False,
         max_memory: Optional[dict] = None,
+        revision: Optional[str] = None,
     ) -> "TokenForgeModel":
         """
         Load any supported model with automatic optimization.
@@ -94,11 +95,11 @@ class TokenForgeModel:
             model = TokenForgeModel.load("meta-llama/Llama-3.2-1B", quantization="int4")
         """
         from rich.console import Console
-        console = Console()
+        console = Console(stderr=True)
 
         # Detect architecture before loading weights
         config = AutoConfig.from_pretrained(
-            model_id, trust_remote_code=trust_remote_code,
+            model_id, trust_remote_code=trust_remote_code, revision=revision,
         )
         arch_info = detect_architecture(model_id, config)
 
@@ -115,37 +116,41 @@ class TokenForgeModel:
         console.print(f"  Quantization: {quantization}")
 
         # Build loading kwargs based on quantization
-        load_kwargs = {"trust_remote_code": trust_remote_code}
+        load_kwargs = {"trust_remote_code": trust_remote_code, "revision": revision}
 
         if max_memory:
             load_kwargs["max_memory"] = max_memory
 
         if device == "auto" and torch.cuda.is_available():
             load_kwargs["device_map"] = "auto"
-        elif device == "cuda":
-            load_kwargs["device_map"] = "cuda"
+        elif device != "auto":
+            load_kwargs["device_map"] = str(torch.device(device))
         else:
             load_kwargs["device_map"] = None
 
         # Auto quantization: pick the best precision for available VRAM
         if quantization == "auto":
-            quantization = cls._auto_quantization(arch_info)
+            quantization = "fp32" if device == "cpu" else cls._auto_quantization(arch_info)
             console.print(f"  [dim]Auto-selected: {quantization}[/]")
 
         if quantization == "fp32":
-            load_kwargs["torch_dtype"] = torch.float32
+            load_kwargs["dtype"] = torch.float32
         elif quantization == "fp16":
-            load_kwargs["torch_dtype"] = torch.float16
+            load_kwargs["dtype"] = torch.float16
         elif quantization == "bf16":
-            load_kwargs["torch_dtype"] = torch.bfloat16
+            load_kwargs["dtype"] = torch.bfloat16
         elif quantization == "int8":
-            load_kwargs["load_in_8bit"] = True
+            from transformers import BitsAndBytesConfig
+            load_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
         elif quantization == "int4":
-            load_kwargs["load_in_4bit"] = True
+            from transformers import BitsAndBytesConfig
+            load_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True)
+        else:
+            raise ValueError(f"Unsupported quantization {quantization!r}")
 
         # Load tokenizer
         tokenizer = AutoTokenizer.from_pretrained(
-            model_id, trust_remote_code=trust_remote_code,
+            model_id, trust_remote_code=trust_remote_code, revision=revision,
         )
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
@@ -179,7 +184,7 @@ class TokenForgeModel:
         if not torch.cuda.is_available():
             return "fp32"
 
-        vram_mb = torch.cuda.get_device_properties(0).total_mem // (1024 ** 2)
+        vram_mb = torch.cuda.get_device_properties(0).total_memory // (1024 ** 2)
 
         # Rough model size estimation (parameters × bytes_per_param)
         param_count = arch_info.estimated_param_count
@@ -209,36 +214,12 @@ class TokenForgeModel:
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
         input_length = inputs["input_ids"].shape[1]
 
-        # Measure TTFT (first token)
-        torch.cuda.synchronize() if self.device.type == "cuda" else None
-        start_time = time.perf_counter()
-
-        with torch.no_grad():
-            # Generate first token for TTFT measurement
-            first_out = self.model.generate(
-                **inputs,
-                max_new_tokens=1,
-                do_sample=False,
-                use_cache=use_cache,
-            )
-
-        torch.cuda.synchronize() if self.device.type == "cuda" else None
-        ttft = time.perf_counter() - start_time
-
-        # Full generation
-        gen_start = time.perf_counter()
-        with torch.no_grad():
-            outputs = self.model.generate(
-                **inputs,
-                max_new_tokens=max_new_tokens,
-                temperature=temperature if do_sample else 1.0,
-                do_sample=do_sample,
-                use_cache=use_cache,
-                **kwargs,
-            )
-
-        torch.cuda.synchronize() if self.device.type == "cuda" else None
-        total_time = time.perf_counter() - gen_start
+        if do_sample:
+            kwargs["temperature"] = temperature
+        outputs, total_time, ttft = timed_generate(
+            self.model, inputs, max_new_tokens=max_new_tokens,
+            do_sample=do_sample, use_cache=use_cache, **kwargs,
+        )
 
         # Decode
         generated_ids = outputs[0][input_length:].tolist()

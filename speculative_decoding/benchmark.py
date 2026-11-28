@@ -100,7 +100,7 @@ def run_speculative_benchmark(
         )
 
         output_text, stats = decoder.generate(
-            prompt, max_new_tokens=max_new_tokens
+            prompt, max_new_tokens=max_new_tokens, temperature=0
         )
 
         spec_results.append(stats)

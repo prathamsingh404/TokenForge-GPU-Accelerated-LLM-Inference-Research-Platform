@@ -1,0 +1,68 @@
+test_continuous_pretrained_ragged_batch (test_gpu_inference_algorithms.GpuInferenceTests.test_continuous_pretrained_ragged_batch) ... [transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+[transformers] GPTNeoForCausalLM LOAD REPORT from: C:\Users\prath/.cache/huggingface/hub/models--EleutherAI--gpt-neo-125m/snapshots/21def0189f5705e2521767faed922f1f15e7d7db
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+  Completed in 3 steps, 6 tokens, 3.37s (1.8 tok/s)
+ok
+test_llama_cache_mutation (test_gpu_inference_algorithms.GpuInferenceTests.test_llama_cache_mutation) ... ok
+test_quantized_pretrained_loss (test_gpu_inference_algorithms.GpuInferenceTests.test_quantized_pretrained_loss) ... [transformers] GPTNeoForCausalLM LOAD REPORT from: C:\Users\prath/.cache/huggingface/hub/models--EleutherAI--gpt-neo-125m/snapshots/21def0189f5705e2521767faed922f1f15e7d7db
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+W1123 18:34:16.649000 17292 .venv\Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\torch\jit\_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+[transformers] GPTNeoForCausalLM LOAD REPORT from: C:\Users\prath/.cache/huggingface/hub/models--EleutherAI--gpt-neo-125m/snapshots/21def0189f5705e2521767faed922f1f15e7d7db
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+[transformers] GPTNeoForCausalLM LOAD REPORT from: C:\Users\prath/.cache/huggingface/hub/models--EleutherAI--gpt-neo-125m/snapshots/21def0189f5705e2521767faed922f1f15e7d7db
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+ok
+test_speculative_pretrained_matches_target (test_gpu_inference_algorithms.GpuInferenceTests.test_speculative_pretrained_matches_target) ... [transformers] GPTNeoForCausalLM LOAD REPORT from: C:\Users\prath/.cache/huggingface/hub/models--EleutherAI--gpt-neo-125m/snapshots/21def0189f5705e2521767faed922f1f15e7d7db
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+[transformers] GPTNeoForCausalLM LOAD REPORT from: C:\Users\prath/.cache/huggingface/hub/models--EleutherAI--gpt-neo-125m/snapshots/21def0189f5705e2521767faed922f1f15e7d7db
+Key                                                   | Status     |  | 
+------------------------------------------------------+------------+--+-
+transformer.h.{0...11}.attn.attention.masked_bias     | UNEXPECTED |  | 
+transformer.h.{0, 2, 4, 6, 8, 10}.attn.attention.bias | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 19.892s
+
+OK
+CUDA batch decoded 'Water freezes at the end of'
+CUDA batch decoded 'A compiler translates source code into a compiled code'
+CUDA fp16 two-prompt corpus perplexity 342.942583
+CUDA int8 two-prompt corpus perplexity 313.952262
+CUDA nf4 two-prompt corpus perplexity 4755.433773
+CUDA speculative self-draft control ' the end of the year' {'total_time_s': 0.4739066000038292, 'tokens_generated': 5, 'tokens_per_sec': 10.550602164982719, 'draft_calls': 2, 'verify_calls': 2, 'acceptance_rate': 1.0, 'ttft_s': 0.337709299987182, 'speculative_tokens': 2}

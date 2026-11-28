@@ -23,76 +23,40 @@ def _fwd_kernel(
     start_m = tl.program_id(0)
     off_hz = tl.program_id(1)
     
-    qvk_offset = off_hz * stride_qh
-    Q_block_ptr = tl.make_block_ptr(
-        base=Q + qvk_offset,
-        shape=(N_CTX, BLOCK_DMODEL),
-        strides=(stride_qm, stride_qk),
-        offsets=(start_m * BLOCK_M, 0),
-        block_shape=(BLOCK_M, BLOCK_DMODEL),
-        order=(1, 0)
-    )
-    
-    K_block_ptr = tl.make_block_ptr(
-        base=K + qvk_offset,
-        shape=(BLOCK_DMODEL, N_CTX),
-        strides=(stride_kk, stride_kn),
-        offsets=(0, 0),
-        block_shape=(BLOCK_DMODEL, BLOCK_N),
-        order=(0, 1)
-    )
-    
-    V_block_ptr = tl.make_block_ptr(
-        base=V + qvk_offset,
-        shape=(N_CTX, BLOCK_DMODEL),
-        strides=(stride_vn, stride_vk),
-        offsets=(0, 0),
-        block_shape=(BLOCK_N, BLOCK_DMODEL),
-        order=(1, 0)
-    )
-    
-    m_i = tl.zeros([BLOCK_M], dtype=tl.float32) - float("inf")
-    l_i = tl.zeros([BLOCK_M], dtype=tl.float32)
-    acc = tl.zeros([BLOCK_M, BLOCK_DMODEL], dtype=tl.float32)
-    
-    q = tl.load(Q_block_ptr)
-    q = (q * sm_scale).to(tl.float16)
-    
+    batch_idx, head_idx = off_hz // H, off_hz % H
+    rows = start_m * BLOCK_M + tl.arange(0, BLOCK_M)
+    dims = tl.arange(0, BLOCK_DMODEL)
+    q_base = Q + batch_idx * stride_qz + head_idx * stride_qh
+    k_base = K + batch_idx * stride_kz + head_idx * stride_kh
+    v_base = V + batch_idx * stride_vz + head_idx * stride_vh
+    o_base = Out + batch_idx * stride_oz + head_idx * stride_oh
+    q = tl.load(q_base + rows[:, None] * stride_qm + dims[None, :] * stride_qk,
+                mask=rows[:, None] < N_CTX, other=0)
+    m_i = tl.full([BLOCK_M], -float("inf"), tl.float32)
+    l_i = tl.zeros([BLOCK_M], tl.float32)
+    acc = tl.zeros([BLOCK_M, BLOCK_DMODEL], tl.float32)
     for start_n in range(0, N_CTX, BLOCK_N):
-        k = tl.load(K_block_ptr)
-        qk = tl.zeros([BLOCK_M, BLOCK_N], dtype=tl.float32)
-        qk += tl.dot(q, k)
-        
-        m_i_new = tl.maximum(m_i, tl.max(qk, 1))
-        alpha = tl.exp(m_i - m_i_new)
-        p = tl.exp(qk - m_i_new[:, None])
-        
-        acc_scale = l_i * 0 + alpha
-        acc = acc * acc_scale[:, None]
-        
-        v = tl.load(V_block_ptr)
-        p = p.to(tl.float16)
-        acc += tl.dot(p, v)
-        
-        l_i = l_i * alpha + tl.sum(p, 1)
-        m_i = m_i_new
-        
-        K_block_ptr = tl.advance(K_block_ptr, (0, BLOCK_N))
-        V_block_ptr = tl.advance(V_block_ptr, (BLOCK_N, 0))
-        
-    acc = acc / l_i[:, None]
-    
-    O_block_ptr = tl.make_block_ptr(
-        base=Out + qvk_offset,
-        shape=(N_CTX, BLOCK_DMODEL),
-        strides=(stride_om, stride_on),
-        offsets=(start_m * BLOCK_M, 0),
-        block_shape=(BLOCK_M, BLOCK_DMODEL),
-        order=(1, 0)
-    )
-    tl.store(O_block_ptr, acc.to(tl.float16))
+        cols = start_n + tl.arange(0, BLOCK_N)
+        k = tl.load(k_base + dims[:, None] * stride_kk + cols[None, :] * stride_kn,
+                    mask=cols[None, :] < N_CTX, other=0)
+        scores = tl.where(cols[None, :] < N_CTX, tl.dot(q, k) * sm_scale, -float("inf"))
+        m_next = tl.maximum(m_i, tl.max(scores, 1))
+        alpha = tl.exp(m_i - m_next)
+        weights = tl.exp(scores - m_next[:, None])
+        v = tl.load(v_base + cols[:, None] * stride_vn + dims[None, :] * stride_vk,
+                    mask=cols[:, None] < N_CTX, other=0)
+        acc = acc * alpha[:, None] + tl.dot(weights.to(tl.float16), v)
+        l_i = l_i * alpha + tl.sum(weights, 1)
+        m_i = m_next
+    tl.store(o_base + rows[:, None] * stride_om + dims[None, :] * stride_on,
+             acc / l_i[:, None], mask=rows[:, None] < N_CTX)
+
 
 def attention_triton(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+    if q.ndim != 4 or q.shape != k.shape or q.shape != v.shape or not q.numel():
+        raise ValueError("Require nonempty matching (batch, heads, sequence, features) shapes")
+    if not q.is_cuda or any(t.dtype != torch.float16 or t.device != q.device for t in (q, k, v)):
+        raise ValueError("This kernel requires float16 tensors on the same CUDA device")
     # shape constraints
     Lq, Lk, Lv = q.shape[-1], k.shape[-1], v.shape[-1]
     assert Lq == Lk and Lk == Lv

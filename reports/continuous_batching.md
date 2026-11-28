@@ -1,15 +1,7 @@
-# Continuous Batching (Iteration-Level Scheduling)
+# Iteration-level scheduling
 
-Traditional "Static Batching" waits for all sequences in a batch to complete before launching a new batch. If one sequence generates 100 tokens and another generates 5, the GPU sits idle for 95 steps waiting for the longer sequence.
+StaticBatcher pads prompts on the left and calls the model's greedy generation method. Finishing one row early can leave its slot unused for the rest of that batch.
 
-## The Continuous Batching Algorithm
-Continuous Batching operates at the *iteration level* (token-by-token):
-1. Compute a forward pass for all active sequences.
-2. Identify completed sequences and immediately evict them.
-3. Immediately inject new sequences from the queue into the empty slots of the active batch.
-4. The new sequences undergo a "prefill" phase while the existing sequences undergo a "decode" phase.
+ContinuousBatchingEngine accepts tokenized request state keyed by request ID. At each iteration the scheduler selects requests, including newly admitted ones. The engine right-pads their full sequences, masks padding, evaluates one model forward, and reads the logits at each sequence's final real token. It appends one greedy token per selected request, records completion on EOS or budget, and asks the scheduler for its next batch.
 
-This drastically improves overall hardware utilization, often yielding 10x-20x throughput increases in production serving environments compared to static batching.
-
-
-<!-- TokenForge Platform -->
+This is a synchronous, full-context implementation. It recomputes past representations for active requests. Admission between decode steps works through submit and step. The standalone async queue, prefix trie and paged allocation are outside this execution path. Throughput depends on sequence lengths, padding, model and device. See the [algorithm audit](audit/algorithms.md) for tested configurations.

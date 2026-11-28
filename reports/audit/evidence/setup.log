@@ -1,0 +1,39 @@
+============================================================
+TokenForge — Environment Check
+============================================================
+
+[1/5] Python Version
+  Python 3.13.15 — OK
+
+[2/5] CUDA / GPU
+  GPU: NVIDIA GeForce RTX 5050 Laptop GPU
+  VRAM: 8123 MB
+  Compute Capability: 12.0
+  CUDA Version: 13.0
+  SM Count: 20
+
+[3/5] Required Packages
+  PyTorch (GPU compute): 2.13.0+cu130 — OK
+  HuggingFace Transformers (model loading): 5.6.2 — OK
+  Accelerate (device placement): 1.16.0 — OK
+  BitsAndBytes (quantization): 0.50.2 — OK
+  PyNVML (GPU monitoring): unknown — OK
+  FastAPI (dashboard backend): 0.165.0 — OK
+  Uvicorn (ASGI server): 0.54.0 — OK
+  aiosqlite (async database): 0.22.1 — OK
+  Matplotlib (plotting): 3.11.2 — OK
+  NumPy (numerics): 2.5.5 — OK
+  Pandas (data analysis): 3.1.1 — OK
+  Rich (terminal formatting): unknown — OK
+  tqdm (progress bars): 4.70.1 — OK
+  psutil (system metrics): 7.2.2 — OK
+
+[4/5] Optional Packages
+  Triton (GPU kernel compiler — Linux/WSL only): 3.9.0 — OK
+
+[5/5] Optional Node.js
+  Node.js: v24.11.1 — OK
+
+============================================================
+All checks passed. Ready to run experiments.
+============================================================

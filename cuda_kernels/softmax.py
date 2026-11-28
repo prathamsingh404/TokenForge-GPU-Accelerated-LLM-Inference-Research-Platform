@@ -16,6 +16,8 @@ from torch.utils.cpp_extension import load_inline
 CUDA_SOURCE = r"""
 #include <torch/extension.h>
 #include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
 #include <float.h>
 
 // Each block handles one row of the input matrix.
@@ -99,12 +101,13 @@ torch::Tensor softmax_cuda(torch::Tensor input) {
 
     int shared_mem = threads * sizeof(float);
 
-    softmax_kernel<<<rows, threads, shared_mem>>>(
+    softmax_kernel<<<rows, threads, shared_mem, c10::cuda::getCurrentCUDAStream()>>>(
         input.data_ptr<float>(),
         output.data_ptr<float>(),
         rows, cols
     );
 
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
     return output;
 }
 """
@@ -129,7 +132,7 @@ def _get_module():
 def softmax(x: torch.Tensor) -> torch.Tensor:
     """Row-wise softmax using custom CUDA kernel."""
     mod = _get_module()
-    return mod.softmax_cuda(x.float().cuda())
+    return mod.softmax_cuda(x.float().cuda().contiguous())
 
 
 def benchmark_softmax(sizes: list[tuple] = None, num_runs: int = 50):
