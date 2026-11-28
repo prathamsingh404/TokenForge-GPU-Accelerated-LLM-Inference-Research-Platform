@@ -1,0 +1,307 @@
+{
+  "experiment_name": "inference-fp16-bs1",
+  "model_name": "Qwen/Qwen2.5-0.5B-Instruct",
+  "phase": "inference",
+  "avg_tokens_per_sec": 9.236219499964117,
+  "peak_tokens_per_sec": 10.041219204688941,
+  "end_to_end_latency": {
+    "mean": 0.8727852000010898,
+    "median": 0.8727852000010898,
+    "p50": 0.8727852000010898,
+    "p90": 0.9336405599926365,
+    "p95": 0.9412474799915799,
+    "p99": 0.9473330159907346,
+    "std": 0.107578094303928,
+    "min": 0.7967160000116564,
+    "max": 0.9488543999905232
+  },
+  "ttft": {
+    "mean": 0.11222579999594018,
+    "median": 0.11222579999594018,
+    "p50": 0.11222579999594018,
+    "p90": 0.11486532000126318,
+    "p95": 0.11519526000192855,
+    "p99": 0.11545921200246084,
+    "std": 0.004666056237103601,
+    "min": 0.10892639998928644,
+    "max": 0.11552520000259392
+  },
+  "time_per_output_token": {
+    "mean": 0.10865134285787853,
+    "median": 0.10865134285787853,
+    "p50": 0.10865134285787853,
+    "p90": 0.11772204000028849,
+    "p95": 0.11885587714308973,
+    "p99": 0.11976294685733073,
+    "std": 0.016034878648718807,
+    "min": 0.09731297142986607,
+    "max": 0.11998971428589097
+  },
+  "gpu_summary": {
+    "avg_util": 11.117647058823529,
+    "max_util": 13.0,
+    "avg_vram_mb": 3340.7964154411766,
+    "peak_vram_mb": 3340.9140625,
+    "avg_temperature": 54.76470588235294,
+    "max_temperature": 55.0,
+    "avg_power_w": 22.36164705882353,
+    "max_power_w": 28.618,
+    "sample_count": 17,
+    "energy_joules": 38.93977137120598,
+    "snapshots": [
+      {
+        "gpu_util_percent": 4.0,
+        "vram_used_mb": 3338.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 53.0,
+        "power_draw_w": 13.808,
+        "clock_mhz": 510.0,
+        "timestamp": 200628.4909688,
+        "wall_time": 1795879236.0075395
+      },
+      {
+        "gpu_util_percent": 4.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 53.0,
+        "power_draw_w": 13.808,
+        "clock_mhz": 510.0,
+        "timestamp": 200628.6242501,
+        "wall_time": 1795879236.140821
+      },
+      {
+        "gpu_util_percent": 13.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 16.467,
+        "clock_mhz": 2392.0,
+        "timestamp": 200628.738833,
+        "wall_time": 1795879236.2554054
+      },
+      {
+        "gpu_util_percent": 13.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 16.467,
+        "clock_mhz": 2392.0,
+        "timestamp": 200628.853414,
+        "wall_time": 1795879236.3699863
+      },
+      {
+        "gpu_util_percent": 13.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 16.467,
+        "clock_mhz": 2392.0,
+        "timestamp": 200628.9544966,
+        "wall_time": 1795879236.4710684
+      },
+      {
+        "gpu_util_percent": 13.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 18.881,
+        "clock_mhz": 2752.0,
+        "timestamp": 200629.0626853,
+        "wall_time": 1795879236.5792558
+      },
+      {
+        "gpu_util_percent": 13.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 18.881,
+        "clock_mhz": 2752.0,
+        "timestamp": 200629.1716953,
+        "wall_time": 1795879236.688266
+      },
+      {
+        "gpu_util_percent": 11.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 23.019,
+        "clock_mhz": 2775.0,
+        "timestamp": 200629.2801304,
+        "wall_time": 1795879236.7967014
+      },
+      {
+        "gpu_util_percent": 11.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 23.019,
+        "clock_mhz": 2775.0,
+        "timestamp": 200629.3916119,
+        "wall_time": 1795879236.9081845
+      },
+      {
+        "gpu_util_percent": 12.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 25.787,
+        "clock_mhz": 2767.0,
+        "timestamp": 200629.4976829,
+        "wall_time": 1795879237.0142572
+      },
+      {
+        "gpu_util_percent": 12.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 25.787,
+        "clock_mhz": 2767.0,
+        "timestamp": 200629.6075323,
+        "wall_time": 1795879237.1241033
+      },
+      {
+        "gpu_util_percent": 12.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 25.787,
+        "clock_mhz": 2767.0,
+        "timestamp": 200629.7161398,
+        "wall_time": 1795879237.2327104
+      },
+      {
+        "gpu_util_percent": 11.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 28.244,
+        "clock_mhz": 2790.0,
+        "timestamp": 200629.8273347,
+        "wall_time": 1795879237.3439064
+      },
+      {
+        "gpu_util_percent": 11.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 28.244,
+        "clock_mhz": 2790.0,
+        "timestamp": 200629.9346767,
+        "wall_time": 1795879237.4512484
+      },
+      {
+        "gpu_util_percent": 12.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 28.432,
+        "clock_mhz": 2790.0,
+        "timestamp": 200630.0422534,
+        "wall_time": 1795879237.5588233
+      },
+      {
+        "gpu_util_percent": 12.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 28.432,
+        "clock_mhz": 2790.0,
+        "timestamp": 200630.1527258,
+        "wall_time": 1795879237.6692965
+      },
+      {
+        "gpu_util_percent": 12.0,
+        "vram_used_mb": 3340.9140625,
+        "vram_total_mb": 8151.0,
+        "temperature_c": 55.0,
+        "power_draw_w": 28.618,
+        "clock_mhz": 2790.0,
+        "timestamp": 200630.242413,
+        "wall_time": 1795879237.7589846
+      }
+    ]
+  },
+  "total_energy_joules": 38.93977137120598,
+  "joules_per_token": 2.4337357107003736,
+  "tokens_per_watt": 0.4108909589497796,
+  "queue_wait_time": null,
+  "request_completion_distribution": null,
+  "environment": {
+    "gpu_name": "NVIDIA GeForce RTX 5050 Laptop GPU",
+    "gpu_vram_mb": 8123,
+    "gpu_driver_version": "621.40",
+    "gpu_compute_capability": "sm_120",
+    "gpu_sm_count": 20,
+    "cuda_version": "13.0",
+    "cudnn_version": "92000",
+    "pytorch_version": "2.13.0+cu130",
+    "transformers_version": "5.6.2",
+    "python_version": "3.13.15",
+    "os_info": "Windows 11 (AMD64)",
+    "model_name": "Qwen/Qwen2.5-0.5B-Instruct",
+    "quantization": "fp16",
+    "tokenforge_version": "0.2.0",
+    "git_commit_hash": "57a4bb5",
+    "git_branch": "research-audit",
+    "git_is_dirty": true,
+    "timestamp": "2026-11-28T15:20:38.010469+00:00",
+    "timestamp_unix": 1795879238.010469,
+    "config": {
+      "prompt": "The capital of France is",
+      "max_new_tokens": 8,
+      "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+      "backend": "transformers.generate",
+      "do_sample": false,
+      "observed_dtype": "torch.float16",
+      "warmup_runs": 1,
+      "timed_runs": 2,
+      "cooldown_seconds": 2.0,
+      "batch_size": 1
+    }
+  },
+  "batch_size": 1,
+  "quantization": "fp16",
+  "sequence_length": 5,
+  "num_runs": 2,
+  "extra": {
+    "timings": [
+      {
+        "total_time_s": 0.9488543999905232,
+        "tokens_generated": 8,
+        "time_to_first_token_s": 0.10892639998928644,
+        "input_tokens": 5,
+        "output_token_ids": [
+          [
+            12095,
+            13,
+            1084,
+            572,
+            18047,
+            304,
+            220,
+            22
+          ]
+        ]
+      },
+      {
+        "total_time_s": 0.7967160000116564,
+        "tokens_generated": 8,
+        "time_to_first_token_s": 0.11552520000259392,
+        "input_tokens": 5,
+        "output_token_ids": [
+          [
+            12095,
+            13,
+            1084,
+            572,
+            18047,
+            304,
+            220,
+            22
+          ]
+        ]
+      }
+    ],
+    "experiment_id": "a70071739302"
+  }
+}

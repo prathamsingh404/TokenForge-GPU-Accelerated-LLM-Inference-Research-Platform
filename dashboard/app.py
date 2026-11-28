@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -14,6 +15,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
+from transformers import RepetitionPenaltyLogitsProcessor
 
 from core.config import get_config
 from tokenforge.model import TokenForgeModel
@@ -94,11 +96,13 @@ async def get_stats():
             pass
     return {"env": dict(pytorch_version=torch.__version__, cuda_version=torch.version.cuda,
                         model=loaded.model_id if loaded else None, quantization=loaded.quantization if loaded else None,
+                        chat_template=bool(loaded and loaded.tokenizer.chat_template),
                         kv_cache=engine.use_kv_cache), "gpu": gpu}
 
 
 class GenerateRequest(BaseModel):
     prompt: str = Field(min_length=1)
+    prompt_format: Literal["auto", "completion"] = "completion"
     max_new_tokens: int = Field(default=128, ge=1)
     temperature: float = Field(default=0.0, ge=0, allow_inf_nan=False)
 
@@ -108,9 +112,11 @@ def sse(payload):
 
 
 @torch.inference_mode()
-def decode_step(model, ids, past, use_cache, temperature):
+def decode_step(model, ids, past, use_cache, temperature, penalty_processor=None, history=None):
     outputs = model(ids, past_key_values=past, use_cache=use_cache)
     logits = outputs.logits[:, -1, :]
+    if penalty_processor is not None:
+        logits = penalty_processor(history, logits)
     if temperature:
         token = torch.multinomial(torch.softmax(logits.float() / temperature, dim=-1), 1)
     else:
@@ -118,7 +124,7 @@ def decode_step(model, ids, past, use_cache, temperature):
     return token.item(), token, outputs.past_key_values if use_cache else None
 
 
-async def generate_stream(prompt, max_new_tokens, temperature=0.0):
+async def generate_stream(prompt, max_new_tokens, temperature=0.0, prompt_format="completion"):
     async with engine.lock:
         loaded = engine.loaded
         if loaded is None:
@@ -127,7 +133,15 @@ async def generate_stream(prompt, max_new_tokens, temperature=0.0):
         use_cache = engine.use_kv_cache
         started = time.perf_counter()
         try:
-            ids = loaded.tokenizer.encode(prompt, return_tensors="pt").to(loaded.device)
+            tokenizer = loaded.tokenizer
+            if prompt_format == "auto" and tokenizer.chat_template:
+                inputs = tokenizer.apply_chat_template(
+                    [{"role": "user", "content": prompt}], tokenize=True,
+                    add_generation_prompt=True, return_dict=True, return_tensors="pt",
+                )
+                ids = inputs["input_ids"].to(loaded.device)
+            else:
+                ids = tokenizer.encode(prompt, return_tensors="pt").to(loaded.device)
             if ids.shape[-1] == 0:
                 raise ValueError("The prompt contains no input tokens")
             past = None
@@ -136,10 +150,15 @@ async def generate_stream(prompt, max_new_tokens, temperature=0.0):
                 eos = loaded.tokenizer.eos_token_id
             stop_ids = set(eos if isinstance(eos, (list, tuple)) else [eos])
             generated = []
+            penalty = getattr(loaded.model.generation_config, "repetition_penalty", None)
+            processor = (RepetitionPenaltyLogitsProcessor(penalty)
+                         if prompt_format == "auto" and tokenizer.chat_template and penalty and penalty != 1.0
+                         else None)
+            history = ids
             for step in range(1, max_new_tokens + 1):
                 tick = time.perf_counter()
                 value, token, past = await asyncio.to_thread(
-                    decode_step, loaded.model, ids, past, use_cache, temperature,
+                    decode_step, loaded.model, ids, past, use_cache, temperature, processor, history,
                 )
                 now = time.perf_counter()
                 generated.append(value)
@@ -152,14 +171,16 @@ async def generate_stream(prompt, max_new_tokens, temperature=0.0):
                                elapsed_ms=1000 * (now - started)))
                 if value in stop_ids:
                     break
-                ids = token if past is not None else torch.cat((ids, token), dim=-1)
+                if processor is not None or past is None:
+                    history = torch.cat((history, token), dim=-1)
+                ids = token if past is not None else history
         except (ValueError, RuntimeError, OSError) as exc:
             yield sse({"error": str(exc)})
 
 
 @app.post("/api/generate")
 async def generate(req: GenerateRequest):
-    return StreamingResponse(generate_stream(req.prompt, req.max_new_tokens, req.temperature),
+    return StreamingResponse(generate_stream(req.prompt, req.max_new_tokens, req.temperature, req.prompt_format),
                              media_type="text/event-stream")
 
 
@@ -178,7 +199,7 @@ SUITES = {
 async def stream_benchmark_process(suite):
     process = await asyncio.create_subprocess_exec(
         sys.executable, "-u", "-m", SUITES[suite], stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT, cwd=PROJECT_ROOT,
+        stderr=asyncio.subprocess.STDOUT, cwd=PROJECT_ROOT, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     try:
         async for line in process.stdout:

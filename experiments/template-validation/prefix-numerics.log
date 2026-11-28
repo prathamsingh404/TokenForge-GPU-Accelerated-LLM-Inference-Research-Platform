@@ -1,0 +1,22 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]
+Loading weights:  64%|██████▎   | 94/148 [00:00<00:00, 839.39it/s]
+Loading weights: 100%|██████████| 148/148 [00:00<00:00, 487.24it/s]
+torch.float16 0 15 44290 5765 [-117.75, -117.8125, -117.8125, -117.8125] maxdiff 0.125
+torch.float16 1 match
+torch.float16 2 16 1708 9552 [-97.4375, -97.4375, -97.5, -97.4375] maxdiff 0.0625
+torch.float16 3 match
+torch.float16 4 match
+torch.float16 5 match
+
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]
+Loading weights:  49%|████▉     | 73/148 [00:00<00:00, 725.90it/s]
+Loading weights: 100%|██████████| 148/148 [00:00<00:00, 514.19it/s]
+Loading weights: 100%|██████████| 148/148 [00:00<00:00, 536.95it/s]
+torch.float32 0 match
+torch.float32 1 match
+torch.float32 2 match
+torch.float32 3 match
+torch.float32 4 match
+torch.float32 5 match

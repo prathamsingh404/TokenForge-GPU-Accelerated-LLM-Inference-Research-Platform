@@ -24,6 +24,7 @@ __torch_extensions__/
 
 # Profiling output
 *.json
+!dashboard/static/aura-scene.json
 !package.json
 !package-lock.json
 !tsconfig.json
@@ -77,3 +78,22 @@ models/
 *.sqlite-wal
 .pytest_cache/
 !reports/audit/evidence/*.json
+
+# Keep the reproducible validation record alongside local runner output.
+experiments/template-validation/*
+!experiments/template-validation/validation.md
+!experiments/template-validation/answer-check.json
+!experiments/template-validation/cli.json
+!experiments/template-validation/browser.log
+!experiments/template-validation/pytest.log
+!experiments/template-validation/instruct-parity.log
+!experiments/template-validation/simulation.log
+!experiments/template-validation/local-suites.txt
+!experiments/template-validation/suite-results.txt
+!experiments/template-validation/prefix-numerics.log
+!experiments/template-validation/prefix_caching-retest.log
+!experiments/template-validation/cuda_kernels-api.log
+!experiments/template-validation/triton_kernels-api.log
+!experiments/template-validation/desktop-motion.png
+!experiments/template-validation/dashboard-390.png
+!experiments/template-validation/dashboard-generation.png

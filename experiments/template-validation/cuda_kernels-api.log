@@ -1,0 +1,43 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\cuda_kernels\benchmark.py", line 19, in <module>
+    run_all_kernel_benchmarks()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\cuda_kernels\benchmark.py", line 11, in run_all_kernel_benchmarks
+    benchmark_vector_add()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\cuda_kernels\vector_add.py", line 106, in benchmark_vector_add
+    vector_add(a, b)
+    ~~~~~~~~~~^^^^^^
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\cuda_kernels\vector_add.py", line 82, in vector_add
+    mod = _get_module()
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\cuda_kernels\vector_add.py", line 70, in _get_module
+    _module = load_inline(
+        name="vector_add",
+    ...<3 lines>...
+        verbose=False,
+    )
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\torch\utils\cpp_extension.py", line 2285, in load_inline
+    return _jit_compile(
+        name,
+    ...<11 lines>...
+        is_standalone=False,
+        keep_intermediates=keep_intermediates)
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\torch\utils\cpp_extension.py", line 2382, in _jit_compile
+    _write_ninja_file_and_build_library(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        name=name,
+        ^^^^^^^^^^
+    ...<9 lines>...
+        with_sycl=with_sycl,
+        ^^^^^^^^^^^^^^^^^^^^
+        is_standalone=is_standalone)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\torch\utils\cpp_extension.py", line 2496, in _write_ninja_file_and_build_library
+    verify_ninja_availability()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\torch\utils\cpp_extension.py", line 2562, in verify_ninja_availability
+    raise RuntimeError("Ninja is required to load C++ extensions (pip install ninja to get it)")
+RuntimeError: Ninja is required to load C++ extensions (pip install ninja to get it)
+[cuda_kernels failed, exit 1]

@@ -1,0 +1,45 @@
+
+============================================================
+Prefix Caching Benchmark
+Model: gpt2
+Precision: torch.float32
+Queries: 6 with shared prefix
+============================================================
+
+→ Without prefix caching (full prefill each time)...
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]
+Loading weights:  49%|████▊     | 72/148 [00:00<00:00, 704.58it/s]
+Loading weights:  99%|█████████▉| 147/148 [00:00<00:00, 727.43it/s]
+Loading weights: 100%|██████████| 148/148 [00:00<00:00, 537.51it/s]
+  Query 1: 2.469s (9.7 tok/s)
+  Query 2: 0.650s (36.9 tok/s)
+  Query 3: 0.794s (30.2 tok/s)
+  Query 4: 0.789s (30.4 tok/s)
+  Query 5: 0.915s (26.2 tok/s)
+  Query 6: 1.202s (20.0 tok/s)
+
+→ With prefix caching...
+
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]
+Loading weights:  49%|████▊     | 72/148 [00:00<00:00, 698.27it/s]
+Loading weights:  97%|█████████▋| 144/148 [00:00<00:00, 690.94it/s]
+Loading weights: 100%|██████████| 148/148 [00:00<00:00, 483.93it/s]
+  Query 1: 0.973s (24.7 tok/s) [HIT]
+  Query 2: 0.779s (30.8 tok/s) [HIT]
+  Query 3: 0.814s (29.5 tok/s) [HIT]
+  Query 4: 0.772s (31.1 tok/s) [HIT]
+  Query 5: 0.803s (29.9 tok/s) [HIT]
+  Query 6: 0.610s (39.3 tok/s) [HIT]
+
+          Prefix Caching Results
+┌────────────────────┬──────────┬────────┐
+│ Metric             │ No Cache │ Cached │
+├────────────────────┼──────────┼────────┤
+│ Avg Time (all)     │   1.137s │ 0.792s │
+│ Priming time       │      0 s │ 0.028s │
+│ Total with priming │    6.82s │  4.78s │
+│ Cache Hit Rate     │        — │ 100.0% │
+│ Cache Entries      │        — │      7 │
+└────────────────────┴──────────┴────────┘

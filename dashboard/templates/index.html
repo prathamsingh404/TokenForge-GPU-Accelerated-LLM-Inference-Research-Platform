@@ -1,64 +1,1168 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Inference workspace · TokenForge</title>
-  <link rel="stylesheet" href="/static/lab.css">
-  <script defer src="/static/lab.js"></script>
-</head>
-<body>
-<a class="skip" href="#workspace">Skip to workspace</a>
-<header><div class="wrap top">
-  <a class="brand" href="#workspace"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>TokenForge</a>
-  <nav aria-label="Workspace navigation"><a href="#workspace" aria-current="location">Workbench</a><a href="#experiments">Experiments</a></nav>
-  <div class="connection" id="connection" role="status">Connecting</div>
-</div></header>
-<main class="wrap" id="workspace">
-  <div class="intro"><div><h1>Inference workbench</h1><p>Run a language model locally and measure how it generates each token.</p></div>
-    <dl class="runtime"><div><dt>Device</dt><dd id="device">Checking hardware…</dd></div><div><dt>Runtime</dt><dd id="runtime">Checking software…</dd></div></dl>
-  </div>
-  <section class="instrument" aria-labelledby="telemetry">
-    <div class="instrument-head"><h2 id="telemetry">Run telemetry</h2><span id="capture">Awaiting generation</span></div>
-    <div class="readouts">
-      <div><h3>Generation throughput</h3><p><strong id="rate">—</strong> <span>tok/s</span></p><small>Since generation started</small></div>
-      <div><h3>Time to first token</h3><p><strong id="ttft">—</strong> <span>ms</span></p><small>Server-side elapsed time</small></div>
-      <div><h3>Device memory</h3><p><strong id="memory">—</strong> <span>GiB</span></p><small id="capacity">Reading device capacity</small></div>
-      <figure><figcaption>Throughput by token</figcaption><canvas id="trace" width="350" height="68" aria-label="Throughput plot for the latest generation" role="img"></canvas><small id="trace-note">No tokens recorded yet</small></figure>
-    </div>
-  </section>
-  <div class="bench">
-    <section class="settings" aria-labelledby="model-title"><h2 id="model-title">Model setup</h2>
-      <form id="model-form">
-        <label for="model">Checkpoint</label>
-        <input id="model" list="models" required value="EleutherAI/gpt-neo-125m" spellcheck="false" autocomplete="off">
-        <datalist id="models"><option value="EleutherAI/gpt-neo-125m"></option><option value="gpt2"></option><option value="meta-llama/Llama-3.2-1B-Instruct"></option><option value="Qwen/Qwen2.5-1.5B-Instruct"></option></datalist>
-        <small>Hugging Face model ID or local snapshot path</small>
-        <label for="precision">Weight precision</label>
-        <select id="precision"><option>FP16</option><option>FP32</option><option>INT8</option><option>INT4</option></select>
-        <label class="check"><input type="checkbox" id="kv" checked>Reuse the KV cache</label>
-        <button class="primary" id="load">Load model</button>
-        <p class="status" id="model-status" role="status">No checkpoint loaded.</p>
-      </form>
-    </section>
-    <section class="generation" aria-labelledby="gen-title"><h2 id="gen-title">Generation console</h2>
-      <form id="generate-form">
-        <label for="prompt">Prompt</label><textarea id="prompt" rows="3" required placeholder="Enter a prompt for the model…"></textarea>
-        <div class="actions"><label for="limit">Output limit <input id="limit" type="number" value="32" min="1" max="2048" required> tokens</label><button id="generate" disabled>Generate text</button></div>
-      </form>
-      <div class="output"><h3>Model output</h3><p class="status" role="status" id="generation-status">Load a checkpoint, then submit a prompt.</p><div id="history"></div></div>
-    </section>
-  </div>
-  <section id="experiments" class="experiments"><h2>Experiments</h2>
-    <div class="experiments-grid"><div><h3>Run a benchmark</h3><p>Run the suite with its own model defaults. Output appears in the experiment log.</p>
-    <form id="suite-form"><label for="suite">Benchmark suite</label><select id="suite">
-      <option value="benchmark_engine">Inference benchmark</option><option value="quantization">FP16 quantization baseline</option><option value="continuous_batching">Continuous batching</option><option value="kv_cache">KV cache</option><option value="prefix_caching">Prefix caching</option><option value="speculative_decoding">Speculative decoding</option><option value="cuda_kernels">CUDA kernels</option><option value="triton_kernels">Triton kernels</option></select><div class="suite-actions"><button id="run-suite">Run suite</button><button type="button" id="stop-suite" hidden>Stop suite</button></div></form>
-    <p role="status" class="status" id="suite-status"></p><details id="log-panel"><summary>Experiment log</summary><pre id="log">No suite started in this session.</pre></details></div>
-    <div><h3>Kernel profile</h3><p>Capture a CUDA trace for the checkpoint in Model setup and inspect the time spent in GPU operations.</p>
-      <button id="profile">Capture profile</button><p role="status" class="status" id="profile-status"></p><a id="report" hidden href="/api/profile/results" target="_blank" rel="noopener">Open trace report</a>
-    </div></div>
-    <h3 class="saved">Recorded inference runs</h3><p id="runs-status" class="status" role="status">Reading local results…</p>
-    <div class="table-wrap"><table hidden id="runs"><thead><tr><th scope="col">Experiment</th><th scope="col">Model</th><th scope="col">Precision</th><th scope="col">Mean tok/s</th></tr></thead><tbody></tbody></table></div>
-  </section>
+<html lang="en"><head>
+<link href="/static/aura.css" rel="stylesheet"/><meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>TokenForge · GPU inference lab</title>
+
+
+
+<link href="/static/aura-fonts.css" rel="stylesheet"/>
+<style>
+body { font-family: 'Inter', sans-serif; }
+.font-serif-custom { font-family: 'Newsreader', serif; }
+html { scroll-behavior: smooth; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+/* Floating animation for cards */
+@keyframes float-subtle {
+0%, 100% { transform: translateY(0); }
+50% { transform: translateY(-8px); }
+}
+.animate-float { animation: float-subtle 6s ease-in-out infinite; }
+.delay-200 { animation-delay: 200ms; }
+.delay-500 { animation-delay: 500ms; }
+/* Beam Animation */
+@keyframes dash-flow {
+0% { stroke-dashoffset: 0; }
+100% { stroke-dashoffset: -1000; }
+}
+.animate-beam {
+stroke-dasharray: 40 400; /* Beam length, Gap length */
+animation: dash-flow 10s linear infinite;
+}
+/* Button Gradient Border */
+[style*="--border-gradient"]::before {
+content: "";
+position: absolute;
+inset: 0;
+padding: 1px;
+border-radius: var(--border-radius-before, inherit);
+-webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+-webkit-mask-composite: xor;
+mask-composite: exclude;
+background: var(--border-gradient);
+pointer-events: none;
+}
+</style>
+<meta content="font-geist,font-roboto,font-montserrat,font-poppins,font-playfair,font-instrument-serif,font-merriweather,font-bricolage,font-jakarta,font-manrope,font-space-grotesk,font-work-sans,font-pt-serif,font-geist-mono,font-space-mono,font-quicksand,font-nunito" name="disabled-font-classes"/>
+<style id="border-gradient-shared-style">
+[style*="--border-gradient"]::before {
+content: "";
+position: absolute;
+inset: 0;
+padding: 1px;
+border-radius: var(--border-radius-before, inherit);
+-webkit-mask: linear-gradient(#fff 0 0) content-box,
+linear-gradient(#fff 0 0);
+-webkit-mask-composite: xor;
+mask-composite: exclude;
+background: var(--border-gradient);
+pointer-events: none;
+}
+</style>
+<link href="/static/lab.css" rel="stylesheet"/><script defer="" src="/static/lab.js"></script></head>
+<body class="bg-[#09090b] lg:bg-[#020408] min-h-screen flex flex-col lg:items-center lg:justify-center p-0 lg:p-8 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+<a class="skip-lab" href="#workspace">Skip to inference workbench</a>
+<!-- Background (component) added by Aura -->
+<div class="aura-background-component fixed top-0 w-full h-screen -z-10" data-alpha-mask="80" style="; mask-image: linear-gradient(to bottom, transparent, black 0%, black 80%, transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, black 0%, black 80%, transparent)"><div class="fixed inset-0 -z-10 bg-black">
+<div class="aura-background-component absolute inset-0 w-full h-full" data-alpha-mask="80" style="
+      /* Fade from solid to transparent near bottom */
+      -webkit-mask-image: linear-gradient(to bottom, rgba(255,255,255,1) 0%, rgba(255,255,255,1) 80%, rgba(255,255,255,0) 100%);
+              mask-image: linear-gradient(to bottom, rgba(255,255,255,1) 0%, rgba(255,255,255,1) 80%, rgba(255,255,255,0) 100%);
+      -webkit-mask-repeat: no-repeat;
+              mask-repeat: no-repeat;
+      -webkit-mask-size: 100% 100%;
+              mask-size: 100% 100%;
+    ">
+<div class="absolute inset-0 w-full h-full bg-neutral-950" data-us-project="XxCmD31vVBmiINgvYCho" data-us-project-src="/static/aura-scene.json">
+</div>
+<script defer="" src="/static/unicornStudio-1.4.29.js"></script>
+</div>
+</div></div>
+<!-- Main Container -->
+<main class="min-h-screen overflow-hidden flex flex-col lg:max-w-[1400px] lg:min-h-[900px] lg:rounded-[2.5rem] lg:border lg:border-white/10 lg:shadow-2xl lg:shadow-black bg-black/20 w-full relative backdrop-blur-xl" id="overview">
+<!-- Grid Lines Background -->
+<div class="absolute inset-0 w-full h-full pointer-events-none z-0 flex justify-between px-6 md:px-12 opacity-50 md:opacity-100">
+<div class="w-px h-full bg-white/5"></div>
+<div class="w-px h-full bg-white/5 hidden sm:block"></div>
+<div class="w-px h-full bg-white/5 hidden md:block"></div>
+<div class="w-px h-full bg-white/5 hidden lg:block"></div>
+<div class="w-px h-full bg-white/5 hidden xl:block"></div>
+<div class="w-px h-full bg-white/5"></div>
+</div>
+<!-- Navigation -->
+<nav class="relative z-50 flex items-center justify-between px-6 py-6 md:px-12 md:py-8">
+<!-- Logo -->
+<a aria-label="TokenForge home" class="flex items-center gap-2" href="#overview">
+<div class="flex text-white bg-gradient-to-br from-sky-500 to-blue-600 w-8 h-8 rounded-full shadow-[0_0_15px_rgba(14,165,233,0.4)] items-center justify-center">
+<svg aria-hidden="true" class="w-[20px] h-[20px]" data-icon="solar:box-bold-duotone" data-icon-replaced="true" data-icon-set="solar" data-solar="database-bold-duotone" data-width="20" height="20" role="img" stroke-width="2" style="width: 20px; height: 20px; color: rgb(255, 255, 255);" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 10c4.418 0 8-1.79 8-4s-3.582-4-8-4s-8 1.79-8 4s3.582 4 8 4" fill="#ffffff"></path>
+<path d="M4 12v6c0 2.21 3.582 4 8 4s8-1.79 8-4v-6c0 2.21-3.582 4-8 4s-8-1.79-8-4" fill="#ffffff" opacity=".5"></path>
+<path d="M4 6v6c0 2.21 3.582 4 8 4s8-1.79 8-4V6c0 2.21-3.582 4-8 4S4 8.21 4 6" fill="#ffffff" opacity=".7"></path>
+</svg>
+</div>
+<span class="wordmark">TokenForge</span></a>
+<!-- Desktop Menu -->
+<div class="hidden shadow-black/20 md:flex bg-gradient-to-br from-white/10 to-white/0 rounded-full pt-1 pr-1 pb-1 pl-1 shadow-lg backdrop-blur-md gap-x-1 gap-y-1 items-center" style="position: relative; --border-gradient: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0)); --border-radius-before: 9999px">
+<a class="transition-all text-sm font-medium text-white bg-white/10 rounded-full pt-1.5 pr-4 pb-1.5 pl-4 shadow-sm" href="#overview" style="position: relative; --border-gradient: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0)); --border-radius-before: 9999px">
+            Overview
+          </a>
+<a class="px-4 py-1.5 text-sm font-medium text-zinc-400 hover:text-white transition-colors" href="#workflows">
+            Workflows
+          </a>
+<a class="px-4 py-1.5 text-sm font-medium text-zinc-400 hover:text-white transition-colors" href="#pipeline">
+            Pipeline
+          </a>
+<a class="px-4 py-1.5 text-sm font-medium text-zinc-400 hover:text-white transition-colors" href="#benchmarks">
+            Benchmarks
+          </a>
+</div>
+<!-- CTA -->
+<a class="hidden sm:flex hover:from-blue-500 hover:to-blue-600 hover:shadow-[0_0_30px_rgba(59,130,246,0.5)] transition-all flex text-sm font-medium text-white bg-gradient-to-b from-blue-600 to-blue-700 rounded-full pt-2.5 pr-5 pb-2.5 pl-5 shadow-[0px_0px_0px_1px_rgba(37,99,235,1),inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-sm gap-x-2 gap-y-x-2 items-center" href="#workspace" style="position: relative; --border-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.1)); --border-radius-before: 9999px">
+<span class="text-sm font-medium text-white tracking-tight">
+            Open lab
+          </span>
+<svg class="lucide lucide-arrow-right w-4 h-4 text-blue-100" data-lucide="arrow-right" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 12h14"></path>
+<path d="m12 5 7 7-7 7"></path>
+</svg>
+</a>
+<!-- Mobile Menu Icon -->
+<button aria-controls="mobile-nav" aria-expanded="false" aria-label="Open navigation" class="md:hidden text-zinc-400 hover:text-white" id="menu-toggle">
+<svg class="lucide lucide-menu w-6 h-6" data-lucide="menu" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 5h16"></path>
+<path d="M4 12h16"></path>
+<path d="M4 19h16"></path>
+</svg>
+</button>
+<div hidden="" id="mobile-nav"><a href="#overview">Overview</a><a href="#workflows">Workflows</a><a href="#pipeline">Pipeline</a><a href="#benchmarks">Benchmarks</a><a href="#workspace">Open lab</a></div></nav>
+<!-- Content Area -->
+<div class="flex-1 z-20 flex flex-col md:flex-row h-full relative">
+<!-- Mobile Gradient Overlay for Readability -->
+<div class="absolute inset-0 bg-gradient-to-b from-[#09090b]/90 via-[#09090b]/60 to-transparent md:hidden z-10 pointer-events-none"></div>
+<!-- Left: Text Content -->
+<div class="w-full md:w-[50%] lg:w-[45%] px-6 md:px-12 pt-8 md:pt-24 z-30 pointer-events-none flex flex-col justify-start md:justify-between pb-12 h-full">
+<div class="pointer-events-auto max-w-xl mx-auto md:mx-0">
+<!-- Badge -->
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs font-medium tracking-wide mb-6 shadow-[0_0_10px_rgba(14,165,233,0.15)]">
+<span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.8)]"></span>
+              TOKENFORGE  /  INFERENCE RESEARCH
+            </div>
+<!-- Title -->
+<h1 class="leading-[0.95] sm:text-6xl lg:text-8xl md:leading-[0.9] md:mb-8 md:text-6xl text-6xl font-normal text-white tracking-tight font-serif-custom mb-8 drop-shadow-2xl">
+              Run local
+              <span class="bg-clip-text italic text-transparent bg-gradient-to-r from-sky-400 to-blue-600 pr-2">
+                inference
+              </span>
+</h1>
+<!-- Description -->
+<p class="text-lg md:text-xl lg:text-2xl leading-relaxed text-zinc-400 mb-8 md:mb-12 max-w-md font-light">
+              Run a language model on your GPU. Stream its output, inspect the first token, and measure what changes between runs.
+            </p>
+<!-- Buttons -->
+<div class="flex flex-col sm:flex-row gap-4 mb-16 md:mb-20 w-full flex-none">
+<!-- Primary -->
+<a class="group inline-flex overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_25px_rgba(14,165,233,0.3)] rounded-full pt-[1px] pr-[1px] pb-[1px] pl-[1px] relative items-center justify-center w-full sm:w-auto flex-none" href="#workspace">
+<span class="absolute inset-[-100%] animate-[spin_3s_linear_infinite] bg-[conic-gradient(from_90deg_at_50%_50%,transparent_0%,transparent_75%,#38bdf8_100%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100"></span>
+<span class="absolute inset-0 rounded-full bg-zinc-800 transition-opacity duration-300 group-hover:opacity-0"></span>
+<span class="flex items-center justify-center gap-2 transition-colors duration-300 text-white text-sm font-medium bg-gradient-to-b from-zinc-800 to-zinc-950 w-full h-full rounded-full pt-3.5 pr-8 pb-3.5 pl-8 relative shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] group-hover:bg-gradient-to-b group-hover:from-zinc-900 group-hover:to-black">
+<span class="relative z-10">Open workbench</span>
+<svg class="lucide lucide-chevron-right w-4 h-4 relative z-10 transition-transform duration-300 group-hover:translate-x-0.5" data-lucide="chevron-right" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="m9 18 6-6-6-6"></path>
+</svg>
+</span>
+</a>
+<!-- Secondary -->
+<a class="group inline-flex overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] rounded-full pt-[1px] pr-[1px] pb-[1px] pl-[1px] relative items-center justify-center w-full sm:w-auto flex-none" href="#benchmarks">
+<span class="absolute inset-[-100%] animate-[spin_3s_linear_infinite] bg-[conic-gradient(from_90deg_at_50%_50%,transparent_0%,transparent_75%,#a1a1aa_100%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100"></span>
+<span class="absolute inset-0 rounded-full bg-zinc-800 transition-opacity duration-300 group-hover:opacity-0"></span>
+<span class="flex items-center justify-center gap-2 transition-colors duration-300 text-zinc-300 group-hover:text-white text-sm font-medium bg-black w-full h-full rounded-full pt-3.5 pr-8 pb-3.5 pl-8 relative shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+<svg class="lucide lucide-file-text w-4 h-4 relative z-10" data-lucide="file-text" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path>
+<path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+<path d="M10 9H8"></path>
+<path d="M16 13H8"></path>
+<path d="M16 17H8"></path>
+</svg>
+<span class="relative z-10">Explore benchmarks</span>
+</span>
+</a>
+</div>
+<!-- Trusted By Section -->
+<div class="border-white/10 border-t mt-auto pt-8" style="mask-image: linear-gradient(90deg, transparent, black 5%, black 70%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, black 5%, black 70%, transparent);">
+<p class="uppercase md:text-left text-xs font-semibold text-zinc-500 tracking-widest text-center mb-6 ml-4">
+                Built with
+              </p>
+<div class="stack-marks"><span>PyTorch</span><span>CUDA</span><span>Transformers</span></div>
+</div>
+</div>
+</div>
+<!-- Right: Visualization -->
+<div class="absolute inset-0 pointer-events-none w-full h-full overflow-hidden z-0 opacity-40 md:opacity-100">
+<svg class="w-full h-full" preserveaspectratio="xMidYMid slice" viewbox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<lineargradient id="roadGradient" x1="0%" x2="100%" y1="100%" y2="0%">
+<stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:0.3"></stop>
+<stop offset="50%" style="stop-color:#3b82f6;stop-opacity:0.2"></stop>
+<stop offset="100%" style="stop-color:#000000;stop-opacity:0.0"></stop>
+</lineargradient>
+</defs>
+<!-- Main Flow Paths Reference -->
+<path d="M 400 1000 C 600 900, 900 600, 1300 200" fill="none" id="pathMain"></path>
+<!-- Noodles (Visible only on Desktop) -->
+<g class="hidden lg:block">
+<!-- Noodle 1: Left Vertical Track -->
+<rect fill="none" height="400" opacity="0.3" rx="60" stroke="#3f3f46" stroke-width="0.5" transform="rotate(-15 640 800)" width="120" x="580" y="600"></rect>
+<rect class="animate-beam" fill="none" height="400" opacity="0.5" rx="60" stroke="#38bdf8" stroke-linecap="round" stroke-width="1" transform="rotate(-15 640 800)" width="120" x="580" y="600"></rect>
+<!-- Noodle 2: Center Right Track -->
+<rect fill="none" height="450" opacity="0.3" rx="70" stroke="#3f3f46" stroke-width="0.5" transform="rotate(-25 950 525)" width="140" x="880" y="300"></rect>
+<rect class="animate-beam" fill="none" height="450" opacity="0.5" rx="70" stroke="#38bdf8" stroke-linecap="round" stroke-width="1" style="animation-delay: -3s;" transform="rotate(-25 950 525)" width="140" x="880" y="300"></rect>
+<!-- Noodle 3: Top Right Track -->
+<rect fill="none" height="300" opacity="0.3" rx="50" stroke="#3f3f46" stroke-width="0.5" transform="rotate(-35 1100 200)" width="100" x="1050" y="50"></rect>
+<rect class="animate-beam" fill="none" height="300" opacity="0.5" rx="50" stroke="#38bdf8" stroke-linecap="round" stroke-width="1" style="animation-delay: -6s;" transform="rotate(-35 1100 200)" width="100" x="1050" y="50"></rect>
+</g>
+<!-- Background Roads -->
+<path d="M 600 1000 C 700 900, 800 700, 1300 550" fill="none" opacity="0.3" stroke="#1e293b" stroke-linecap="round" stroke-width="30"></path>
+<path d="M 900 1000 C 950 900, 900 700, 1300 450" fill="none" opacity="0.3" stroke="#1e293b" stroke-linecap="round" stroke-width="20"></path>
+<!-- Main Highway -->
+<path d="M 400 1000 C 600 900, 900 600, 1300 200" fill="none" opacity="0.8" stroke="url(#roadGradient)" stroke-linecap="butt" stroke-width="50"></path>
+<path d="M 400 1000 C 600 900, 900 600, 1300 200" fill="none" opacity="0.6" stroke="rgba(255,255,255,0.1)" stroke-dasharray="20 40" stroke-width="2"></path>
+<!-- Moving Data Packet -->
+<rect fill="#0ea5e9" filter="drop-shadow(0 0 10px rgba(14,165,233,0.5))" height="30" opacity="0.95" rx="4" width="60" x="-30" y="-15">
+<animatemotion calcmode="linear" dur="5s" keypoints="0;1" keytimes="0;1" repeatcount="indefinite" rotate="auto">
+<mpath href="#pathMain"></mpath>
+</animatemotion>
+</rect>
+</svg>
+<!-- UI Cards Overlay (Nodes) -->
+<!-- 03: Deliver (Top of stack in corner) -->
+<div class="hidden md:block absolute md:right-8 md:bottom-[20rem] lg:right-[10%] lg:top-[15%] lg:bottom-auto animate-float z-40 transform origin-bottom-right">
+<div class="bg-zinc-900/90 backdrop-blur-md p-5 w-52 rounded-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.5)] flex flex-col gap-3 relative z-10">
+<div class="flex items-center justify-between border-b border-white/5 pb-3">
+<div class="flex items-center gap-2.5">
+<span class="w-5 h-5 rounded flex items-center justify-center bg-zinc-800 text-[10px] font-bold text-zinc-400">
+                    03
+                  </span>
+<span class="text-xs font-semibold text-zinc-200 uppercase tracking-wide">
+                    Decode
+                  </span>
+</div>
+<svg class="lucide lucide-server text-zinc-500 w-4 h-4" data-lucide="server" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<rect height="8" rx="2" ry="2" width="20" x="2" y="2"></rect>
+<rect height="8" rx="2" ry="2" width="20" x="2" y="14"></rect>
+<line x1="6" x2="6.01" y1="6" y2="6"></line>
+<line x1="6" x2="6.01" y1="18" y2="18"></line>
+</svg>
+</div>
+<div class="flex items-center gap-2">
+<div class="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]"></div>
+<span class="text-xs text-zinc-400 font-medium" id="hero-run">
+                  Awaiting run
+                </span>
+</div>
+<div class="flex items-center justify-between mt-1">
+<span class="text-[10px] text-zinc-500 font-mono uppercase">
+                  First token
+                </span>
+<span class="text-xs text-emerald-400 font-mono font-medium" id="hero-ttft">
+                  —
+                </span>
+</div>
+</div>
+</div>
+<!-- 02: Transform (Middle of stack in corner) -->
+<div class="hidden md:block absolute md:right-8 md:bottom-[12rem] lg:right-[25%] lg:bottom-[40%] animate-float delay-200 z-40 transform origin-bottom-right">
+<div class="bg-zinc-900/90 backdrop-blur-md p-5 w-56 rounded-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.5)] flex flex-col gap-3 relative z-10">
+<div class="flex items-center justify-between border-b border-white/5 pb-3">
+<div class="flex items-center gap-2.5">
+<span class="w-5 h-5 rounded flex items-center justify-center bg-zinc-800 text-[10px] font-bold text-zinc-400">
+                    02
+                  </span>
+<span class="text-xs font-semibold text-zinc-200 uppercase tracking-wide">
+                    Prefill
+                  </span>
+</div>
+<svg class="lucide lucide-cpu text-zinc-500 w-4 h-4" data-lucide="cpu" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 20v2"></path>
+<path d="M12 2v2"></path>
+<path d="M17 20v2"></path>
+<path d="M17 2v2"></path>
+<path d="M2 12h2"></path>
+<path d="M2 17h2"></path>
+<path d="M2 7h2"></path>
+<path d="M20 12h2"></path>
+<path d="M20 17h2"></path>
+<path d="M20 7h2"></path>
+<path d="M7 20v2"></path>
+<path d="M7 2v2"></path>
+<rect height="16" rx="2" width="16" x="4" y="4"></rect>
+<rect height="8" rx="1" width="8" x="8" y="8"></rect>
+</svg>
+</div>
+<div class="bg-black/40 p-2.5 rounded border border-white/5">
+<div class="flex gap-1.5 mb-1">
+<div class="w-2 h-2 rounded-full bg-red-500/40"></div>
+<div class="w-2 h-2 rounded-full bg-yellow-500/40"></div>
+<div class="w-2 h-2 rounded-full bg-green-500/40"></div>
+</div>
+<p class="font-mono text-[10px] text-zinc-400 leading-tight">
+<span class="text-purple-400">MODEL</span>
+                  forward
+                  <span class="text-purple-400">ON</span>
+                  prompt tokens
+                </p>
+</div>
+</div>
+</div>
+<!-- 01: Ingest (Bottom of stack in corner) -->
+<div class="hidden md:block absolute md:right-8 md:bottom-12 lg:left-[52%] lg:bottom-[12%] lg:right-auto animate-float delay-500 z-40 transform origin-bottom-left">
+<div class="bg-zinc-900/90 backdrop-blur-md p-5 w-52 rounded-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.5)] flex flex-col gap-3 relative z-10">
+<div class="flex items-center justify-between border-b border-white/5 pb-3">
+<div class="flex items-center gap-2.5">
+<span class="w-5 h-5 rounded flex items-center justify-center bg-zinc-800 text-[10px] font-bold text-zinc-400">
+                    01
+                  </span>
+<span class="text-xs font-semibold text-zinc-200 uppercase tracking-wide">
+                    Input
+                  </span>
+</div>
+<svg class="lucide lucide-zap text-zinc-500 w-4 h-4" data-lucide="zap" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path>
+</svg>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2">
+<div class="w-4 h-4 rounded bg-orange-900/30 text-orange-400 flex items-center justify-center text-[10px] border border-orange-500/20">
+<span aria-hidden="true">›</span>
+</div>
+<span class="text-[10px] font-medium text-zinc-400">
+                      Prompt
+                    </span>
+</div>
+<span class="text-[9px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-full font-medium">
+                    Text
+                  </span>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2">
+<div class="w-4 h-4 rounded bg-blue-900/30 text-blue-400 flex items-center justify-center text-[10px] border border-blue-500/20">
+<svg aria-hidden="true" data-icon="lucide:database" height="1em" role="img" viewbox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg">
+<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+<ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+<path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
+<path d="M3 12a9 3 0 0 0 18 0"></path>
+</g>
+</svg>
+</div>
+<span class="text-[10px] font-medium text-zinc-400">
+                      Tokenizer
+                    </span>
+</div>
+<span class="text-[9px] text-zinc-600">Encode</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col z-20 w-full border-white/5 border-t relative">
+<section class="md:px-12 lg:py-32 bg-black/50 w-full max-w-[1400px] z-10 mr-auto ml-auto pt-24 pr-6 pb-24 pl-6 relative" id="workflows">
+<!-- Section Header -->
+<div class="max-w-3xl mx-auto text-center mb-20">
+<h2 class="text-3xl font-normal text-white tracking-tight font-serif-custom mb-6 md:text-6xl">
+              Two sides of
+              <span class="bg-clip-text italic text-transparent bg-gradient-to-r from-sky-400 to-indigo-500">
+                one inference run
+              </span>
+</h2>
+<p class="text-lg md:text-xl text-zinc-400 font-light leading-relaxed">
+              Set up a checkpoint, then watch the model generate. The workbench records timing and device memory as you run it.
+            </p>
+</div>
+<!-- Cards Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+<!-- Card 1: Automated Classification -->
+<div class="group relative rounded-3xl bg-zinc-900/30 border border-white/10 overflow-hidden hover:border-white/20 transition-colors duration-500 flex flex-col">
+<div class="p-8 md:p-10 relative z-10 flex-1 flex flex-col">
+<a href="#model-setup"><h3 class="text-2xl font-medium text-white mb-3 flex items-center gap-3 tracking-tight">
+<svg aria-hidden="true" data-icon="solar:tag-bold-duotone" data-width="28" height="28" role="img" viewbox="0 0 24 24" width="28" xmlns="http://www.w3.org/2000/svg">
+<path d="M4.728 16.137c-1.545-1.546-2.318-2.318-2.605-3.321c-.288-1.003-.042-2.068.45-4.197l.283-1.228c.413-1.792.62-2.688 1.233-3.302s1.51-.82 3.302-1.233l1.228-.284c2.13-.491 3.194-.737 4.197-.45c1.003.288 1.775 1.061 3.32 2.606l1.83 1.83C20.657 9.248 22 10.592 22 12.262c0 1.671-1.344 3.015-4.033 5.704c-2.69 2.69-4.034 4.034-5.705 4.034c-1.67 0-3.015-1.344-5.704-4.033z" fill="currentColor" opacity=".5"></path>
+<path d="M10.124 7.271a2.017 2.017 0 1 1-2.853 2.852a2.017 2.017 0 0 1 2.853-2.852m8.927 4.78l-6.979 6.98a.75.75 0 1 1-1.06-1.06l6.979-6.98a.75.75 0 1 1 1.06 1.06" fill="currentColor"></path>
+</svg>
+                  Model setup
+                </h3></a>
+<p class="text-zinc-400 font-light mb-12 text-base leading-relaxed">
+                  Choose local weights, set their precision, and control whether the decoder reuses its KV cache.
+                </p>
+<!-- Visualization -->
+<div class="mt-auto relative h-[320px] w-full flex flex-col items-center justify-center border border-white/5 rounded-2xl bg-black/20 overflow-hidden">
+<!-- Grid Floor Effect -->
+<div class="absolute inset-0 z-0 opacity-30" style="background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px); background-size: 30px 30px; transform: perspective(500px) rotateX(60deg) translateY(50px) scale(1.5);"></div>
+<!-- Flow Diagram -->
+<div class="flex md:gap-4 text-[10px] md:text-xs text-zinc-300 font-mono z-20 mb-10 relative gap-x-2 gap-y-2 items-center justify-center" style="mask-image: linear-gradient(90deg, transparent, black 5%, black 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, black 5%, black 90%, transparent);">
+<!-- Left Nodes -->
+<div class="flex flex-col gap-3">
+<div class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center gap-2 shadow-lg backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                        Weights
+                      </div>
+<div class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center gap-2 shadow-lg backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse delay-75"></span>
+                        Tokenizer
+                      </div>
+</div>
+<!-- SVG Connectors Left -->
+<svg class="w-8 h-12 text-zinc-600" fill="none" stroke="currentColor" stroke-width="1.5" viewbox="0 0 32 48">
+<path class="opacity-50" d="M0 12 C 16 12, 16 24, 32 24" stroke-dasharray="3 3"></path>
+<path class="opacity-50" d="M0 36 C 16 36, 16 24, 32 24" stroke-dasharray="3 3"></path>
+</svg>
+<!-- Center Node -->
+<div class="px-3 py-2 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-600 shadow-xl text-white font-semibold z-10">
+                      load checkpoint
+                    </div>
+<!-- SVG Connectors Right -->
+<svg class="w-8 h-12 text-zinc-600" fill="none" stroke="currentColor" stroke-width="1.5" viewbox="0 0 32 48">
+<path class="opacity-50" d="M0 24 C 16 24, 16 12, 32 12" stroke-dasharray="3 3"></path>
+<path class="opacity-50" d="M0 24 C 16 24, 16 36, 32 36" stroke-dasharray="3 3"></path>
+</svg>
+<!-- Right Nodes -->
+<div class="flex flex-col gap-3">
+<div class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-500 shadow-lg backdrop-blur-sm">
+                        precision
+                      </div>
+<div class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-500 shadow-lg backdrop-blur-sm">
+                        KV cache
+                      </div>
+</div>
+</div>
+<!-- Floating Context Tags (Bottom) -->
+<div class="absolute bottom-8 w-full px-10 flex justify-center gap-4 z-10">
+<span class="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-[10px] shadow-[0_0_15px_rgba(99,102,241,0.2)] backdrop-blur-sm transform -rotate-2 hover:scale-105 transition-transform cursor-default select-none">
+                      FP16
+                    </span>
+<span class="px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-[10px] shadow-[0_0_15px_rgba(14,165,233,0.2)] backdrop-blur-sm transform rotate-3 hover:scale-105 transition-transform cursor-default select-none">
+                      INT4
+                    </span>
+<span class="px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300 text-[10px] shadow-[0_0_15px_rgba(168,85,247,0.2)] backdrop-blur-sm transform -translate-y-2 hover:scale-105 transition-transform cursor-default select-none">
+                      INT8
+                    </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 2: Granular Control -->
+<div class="group relative rounded-3xl bg-zinc-900/30 border border-white/10 overflow-hidden hover:border-white/20 transition-colors duration-500 flex flex-col">
+<div class="p-8 md:p-10 relative z-10 h-full flex flex-col">
+<a href="#generation"><h3 class="text-2xl font-medium text-white mb-3 flex items-center gap-3 tracking-tight">
+<svg aria-hidden="true" data-icon="solar:tuning-bold-duotone" data-width="28" height="28" role="img" viewbox="0 0 24 24" width="28" xmlns="http://www.w3.org/2000/svg">
+<path d="M13.752 14.5a3 3 0 1 1 6 0a3 3 0 0 1-6 0m-10-5a3 3 0 1 0 6 0a3 3 0 0 0-6 0" fill="currentColor"></path>
+<path d="M7.462 6.584a3 3 0 0 0-1.5.021V2a.75.75 0 0 1 1.5 0zm-1.5 5.81a3 3 0 0 0 1.5.021V22a.75.75 0 0 1-1.5 0zm10 5V22a.75.75 0 0 0 1.5 0v-4.585a3 3 0 0 1-1.5-.021m1.5-5.81V2a.75.75 0 0 0-1.5 0v9.605a3 3 0 0 1 1.5-.021" fill="currentColor" opacity=".5"></path>
+</svg>
+                  Generation console
+                </h3></a>
+<p class="text-zinc-400 font-light mb-12 text-base leading-relaxed">
+                  Send a prompt, read the streamed response, and inspect token throughput and first-token latency.
+                </p>
+<!-- UI Interface Mockup -->
+<div class="mt-auto w-full bg-[#0c0c0e] rounded-xl border border-white/10 p-5 shadow-2xl relative overflow-hidden group-hover:shadow-indigo-500/10 transition-shadow duration-500">
+<!-- Window Header -->
+<div class="flex items-center justify-between mb-5 border-b border-white/5 pb-3">
+<div class="flex items-center gap-2">
+<span class="text-xs font-semibold text-white tracking-wide">
+                        Decode settings
+                      </span>
+<span class="px-1.5 py-0.5 rounded-md bg-zinc-800 text-[9px] font-medium text-zinc-400 border border-white/5">
+                        Example
+                      </span>
+</div>
+<div class="flex gap-1.5">
+<div class="w-2 h-2 rounded-full bg-zinc-700"></div>
+<div class="w-2 h-2 rounded-full bg-zinc-700"></div>
+</div>
+</div>
+<!-- Rules List -->
+<div class="space-y-3 font-mono text-[10px] sm:text-xs relative z-10">
+<!-- Row 1 -->
+<div class="flex items-center gap-2">
+<span class="w-10 text-zinc-500 text-right font-medium">
+                        Set
+                      </span>
+<div class="flex-1 h-7 bg-zinc-900 border border-white/10 rounded flex items-center px-2 text-sky-300 group-hover:border-white/20 transition-colors">
+                        tokens
+                      </div>
+<div class="w-8 h-7 bg-zinc-900 border border-white/10 rounded flex items-center justify-center text-zinc-400">
+                        =
+                      </div>
+<div class="flex text-white bg-zinc-900 w-20 h-7 border-white/10 border rounded pr-2 pl-2 items-center text-[10px]">
+                        96
+                      </div>
+<a aria-label="Open model setup" class="w-5 h-7 flex items-center justify-center text-zinc-600 hover:text-white transition-colors" href="#model-setup">
+<svg aria-hidden="true" data-icon="solar:menu-dots-bold" height="1em" role="img" viewbox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 12a2 2 0 1 1-4 0a2 2 0 0 1 4 0m7 0a2 2 0 1 1-4 0a2 2 0 0 1 4 0m7 0a2 2 0 1 1-4 0a2 2 0 0 1 4 0" fill="currentColor"></path>
+</svg>
+</a>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center gap-2">
+<span class="w-10 text-zinc-500 text-right font-medium">
+                        Set
+                      </span>
+<div class="flex-1 h-7 bg-zinc-900 border border-white/10 rounded flex items-center px-2 text-sky-300 group-hover:border-white/20 transition-colors">
+                        temperature
+                      </div>
+<div class="w-8 h-7 bg-zinc-900 border border-white/10 rounded flex items-center justify-center text-zinc-400">
+                        =
+                      </div>
+<div class="w-20 h-7 bg-zinc-900 border border-white/10 rounded flex items-center px-2 text-emerald-400">
+                        0
+                      </div>
+<a aria-label="Open generation console" class="w-5 h-7 flex items-center justify-center text-zinc-600 hover:text-white transition-colors" href="#generation">
+<svg aria-hidden="true" data-icon="solar:menu-dots-bold" height="1em" role="img" viewbox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 12a2 2 0 1 1-4 0a2 2 0 0 1 4 0m7 0a2 2 0 1 1-4 0a2 2 0 0 1 4 0m7 0a2 2 0 1 1-4 0a2 2 0 0 1 4 0" fill="currentColor"></path>
+</svg>
+</a>
+</div>
+<!-- Nested Group -->
+<div class="pl-4 border-l border-zinc-800 mt-2 pt-2 relative">
+<span class="absolute -left-[17px] top-5 w-4 h-px bg-zinc-800"></span>
+<div class="flex items-center gap-2 mb-2">
+<span class="text-zinc-600 text-[9px] uppercase tracking-wider font-semibold">
+                          Generation
+                        </span>
+</div>
+<div class="flex items-center gap-2 mb-1">
+<span class="w-10 text-zinc-500 text-right font-medium">
+                          Use
+                        </span>
+<div class="flex-1 h-7 bg-zinc-900 border border-white/10 rounded flex items-center px-2 text-sky-300">
+                          cache
+                        </div>
+<div class="w-8 h-7 bg-zinc-900 border border-white/10 rounded flex items-center justify-center text-zinc-400">
+                          =
+                        </div>
+<div class="flex text-[10px] text-orange-400 bg-zinc-900 w-20 h-7 border-white/10 border rounded pr-2 pl-2 items-center">
+                          true
+                        </div>
+</div>
+</div>
+</div>
+<!-- Gradient Glow -->
+<div class="absolute -right-5 -bottom-10 w-32 h-32 bg-indigo-500/10 rounded-full blur-[40px] pointer-events-none group-hover:bg-indigo-500/20 transition-all duration-700"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Logos Integration -->
+</section>
+<div class="z-20 flex flex-col w-full border-white/5 border-t relative">
+<section class="z-10 md:px-12 lg:py-32 w-full max-w-[1400px] mr-auto ml-auto pt-24 pr-6 pb-24 pl-6 relative" id="pipeline">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+<!-- Left: Text Content -->
+<div class="order-2 lg:order-1 max-w-xl">
+<h2 class="md:text-6xl text-3xl font-normal text-white tracking-tight font-serif-custom mb-6">
+                  Follow the
+                  <span class="bg-clip-text italic text-transparent bg-gradient-to-r from-sky-400 to-indigo-500">
+                    inference pipeline
+                  </span>
+</h2>
+<p class="text-lg text-zinc-400 font-light leading-relaxed mb-8">
+                  A prompt enters the tokenizer, passes through the checkpoint, and returns as a stream of generated tokens.
+                </p>
+<p class="text-base text-zinc-500 font-light leading-relaxed mb-10">
+                  Each event carries the decoded text, token ID, throughput, and elapsed time. Inspect the request schema or call the same endpoint from your own code.
+                </p>
+<div class="flex flex-wrap gap-4">
+<a class="inline-flex items-center gap-2 text-sm font-medium text-white border-b border-sky-500 pb-0.5 hover:text-sky-400 transition-colors" href="/docs">
+                    Open API reference
+                    <svg aria-hidden="true" data-icon="solar:arrow-right-linear" data-width="16" height="16" role="img" viewbox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 12h16m0 0l-6-6m6 6l-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+</svg>
+</a>
+</div>
+</div>
+<!-- Right: Visualization -->
+<div class="order-1 lg:order-2 w-full relative">
+<!-- Diagram Container -->
+<div class="lg:mr-0 w-full max-w-lg mr-auto ml-auto relative">
+<!-- Labels -->
+<div class="flex justify-between text-[10px] font-mono text-zinc-600 uppercase tracking-widest mb-6 px-4">
+<span>Model inputs</span>
+<span class="mr-12">Generation stream</span>
+</div>
+<!-- Icons Row (Top) -->
+<div class="flex mb-12 pr-2 pl-2 relative items-center justify-between">
+<!-- Group 1 -->
+<div class="flex gap-3 md:gap-4 gap-x-3 gap-y-3">
+<div class="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center shadow-lg hover:border-white/20 hover:scale-105 transition-all duration-300 group text-white/50 hover:text-white">
+<span class="pipeline-symbol">ID</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center shadow-lg hover:border-white/20 hover:scale-105 transition-all duration-300 group text-white/50 hover:text-white">
+<span class="pipeline-symbol">FP</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center shadow-lg hover:border-white/20 hover:scale-105 transition-all duration-300 group text-white/50 hover:text-white">
+<span class="pipeline-symbol">KV</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center shadow-lg hover:border-white/20 hover:scale-105 transition-all duration-300 group text-white/50 hover:text-white">
+<span class="pipeline-symbol">GPU</span>
+</div>
+</div>
+<!-- Group 2 -->
+<div class="flex gap-3 md:gap-4 border-dashed border-white/5 border-l pl-8 gap-x-3 gap-y-3">
+<div class="flex hover:border-white/20 hover:scale-105 transition-all duration-300 group hover:text-white text-white/50 bg-zinc-900 w-12 h-12 border-white/10 border rounded-xl shadow-lg items-center justify-center">
+<span class="pipeline-symbol">IDs</span>
+</div>
+<div class="flex hover:border-white/20 hover:scale-105 transition-all duration-300 group hover:text-white text-white/50 bg-zinc-900 w-12 h-12 border-white/10 border rounded-xl shadow-lg items-center justify-center">
+<span class="pipeline-symbol">ms</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center shadow-lg hover:border-white/20 hover:scale-105 transition-all duration-300 group text-white/50 hover:text-white">
+<span class="pipeline-symbol">t/s</span>
+</div>
+</div>
+</div>
+<!-- Connecting Lines (SVG) -->
+<div class="absolute top-10 left-0 w-full h-[180px] pointer-events-none z-0 hidden sm:block">
+<svg class="w-full h-full overflow-visible" preserveaspectratio="none" viewbox="0 0 512 180">
+<defs></defs>
+<!-- Background Lines (Faint) -->
+<path d="M 32 24 C 32 80, 256 40, 256 120" fill="none" stroke="white" stroke-opacity="0.05" stroke-width="1.5"></path>
+<path d="M 92 24 C 92 80, 256 40, 256 120" fill="none" stroke="white" stroke-opacity="0.05" stroke-width="1.5"></path>
+<path d="M 152 24 C 152 80, 256 40, 256 120" fill="none" stroke="white" stroke-opacity="0.05" stroke-width="1.5"></path>
+<path d="M 212 24 C 212 80, 256 40, 256 120" fill="none" stroke="white" stroke-opacity="0.05" stroke-width="1.5"></path>
+<path d="M 360 24 C 360 80, 256 40, 256 120" fill="none" stroke="white" stroke-opacity="0.05" stroke-width="1.5"></path>
+<path d="M 420 24 C 420 80, 256 40, 256 120" fill="none" stroke="white" stroke-opacity="0.05" stroke-width="1.5"></path>
+<path d="M 480 24 C 480 80, 256 40, 256 120" fill="none" stroke="white" stroke-opacity="0.05" stroke-width="1.5"></path>
+<!-- Animated Beam Lines -->
+<path class="animate-beam" d="M 32 24 C 32 80, 256 40, 256 120" fill="none" stroke="url(#line-gradient)" stroke-width="1.5"></path>
+<path class="animate-beam" d="M 92 24 C 92 80, 256 40, 256 120" fill="none" stroke="url(#line-gradient)" stroke-width="1.5" style="animation-delay: -1s;"></path>
+<path class="animate-beam" d="M 152 24 C 152 80, 256 40, 256 120" fill="none" stroke="url(#line-gradient)" stroke-width="1.5" style="animation-delay: -2s;"></path>
+<path class="animate-beam" d="M 212 24 C 212 80, 256 40, 256 120" fill="none" stroke="url(#line-gradient)" stroke-width="1.5" style="animation-delay: -3s;"></path>
+<path class="animate-beam" d="M 360 24 C 360 80, 256 40, 256 120" fill="none" stroke="url(#line-gradient)" stroke-width="1.5" style="animation-delay: -1.5s;"></path>
+<path class="animate-beam" d="M 420 24 C 420 80, 256 40, 256 120" fill="none" stroke="url(#line-gradient)" stroke-width="1.5" style="animation-delay: -2.5s;"></path>
+<path class="animate-beam" d="M 480 24 C 480 80, 256 40, 256 120" fill="none" stroke="url(#line-gradient)" stroke-width="1.5" style="animation-delay: -0.5s;"></path>
+<!-- Glowing Node at convergence -->
+<circle class="animate-pulse" cx="256" cy="120" fill="#6366f1" r="3">
+<animate attributename="r" dur="2s" repeatcount="indefinite" values="3;5;3"></animate>
+<animate attributename="opacity" dur="2s" repeatcount="indefinite" values="1;0.5;1"></animate>
+</circle>
+<!-- Vertical Line Down -->
+<line opacity="0.5" stroke="#6366f1" stroke-dasharray="4 4" stroke-width="1.5" x1="256" x2="256" y1="120" y2="160"></line>
+</svg>
+</div>
+<!-- Cards Stack -->
+<div class="z-10 flex flex-col gap-6 mt-16 relative gap-x-6 gap-y-6 items-center">
+<!-- Card 1: Incoming Payload -->
+<div class="w-full bg-zinc-900/80 backdrop-blur-md border border-white/5 rounded-2xl p-5 shadow-2xl relative group">
+<div class="absolute -left-px top-8 h-8 w-[3px] bg-indigo-500 rounded-r-full"></div>
+<div class="flex items-start gap-4">
+<div class="mt-1 w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-400 border border-indigo-500/20 shrink-0">
+<svg aria-hidden="true" data-icon="solar:code-scan-bold-duotone" data-width="18" height="18" role="img" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M14 2.75c1.907 0 3.262.002 4.29.14c1.005.135 1.585.389 2.008.812s.677 1.003.812 2.009c.138 1.028.14 2.382.14 4.289a.75.75 0 0 0 1.5 0v-.056c0-1.838 0-3.294-.153-4.433c-.158-1.172-.49-2.121-1.238-2.87c-.749-.748-1.698-1.08-2.87-1.238c-1.14-.153-2.595-.153-4.433-.153H14a.75.75 0 0 0 0 1.5m-4.056-1.5H10a.75.75 0 0 1 0 1.5c-1.907 0-3.261.002-4.29.14c-1.005.135-1.585.389-2.008.812S3.025 4.705 2.89 5.71c-.138 1.029-.14 2.383-.14 4.29a.75.75 0 0 1-1.5 0v-.056c0-1.838 0-3.294.153-4.433c.158-1.172.49-2.121 1.238-2.87c.749-.748 1.698-1.08 2.87-1.238c1.14-.153 2.595.153 4.433.153H10a.75.75 0 0 0 0-1.5c-1.907 0-3.261-.002-4.29-.14c-1.005-.135-1.585-.389-2.008-.812s-.677-1.003-.812-2.009c-.138-1.027-.14-2.382-.14-4.289" fill="currentColor" opacity=".5"></path>
+<path d="M5.527 5.527C5 6.054 5 6.903 5 8.6c0 1.131 0 1.697.351 2.049C5.703 11 6.27 11 7.4 11h1.2c1.131 0 1.697 0 2.049-.351C11 10.297 11 9.73 11 8.6V7.4c0-1.131 0-1.697-.351-2.049C10.297 5 9.73 5 8.6 5c-1.697 0-2.546 0-3.073.527m0 12.946C5 17.946 5 17.097 5 15.4c0-1.131 0-1.697.351-2.049C5.703 13 6.27 13 7.4 13h1.2c1.131 0 1.697 0 2.049.351c.351.352.351.918.351 2.049v1.2c0 1.131 0 1.697-.351 2.048C10.297 19 9.73 19 8.6 19c-1.697 0-2.546 0-3.073-.527M13 7.4c0-1.131 0-1.697.351-2.049C13.704 5 14.27 5 15.4 5c1.697 0 2.546 0 3.073.527S19 6.903 19 8.6c0 1.131 0 1.697-.352 2.049c-.35.351-.917.351-2.048.351h-1.2c-1.131 0-1.697 0-2.049-.351C13 10.297 13 9.73 13 8.6zm.352 11.249C13 18.297 13 17.73 13 16.6v-1.2c0-1.131 0-1.697.351-2.049C13.704 13 14.27 13 15.4 13h1.2c1.131 0 1.697 0 2.048.351c.352.352.352.918.352 2.049c0 1.697 0 2.546-.527 3.073S17.097 19 15.4 19c-1.131 0-1.697 0-2.049-.352" fill="currentColor"></path>
+</svg>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-1">
+<h4 class="text-sm font-medium text-white font-mono">
+                              POST /api/generate
+                            </h4>
+<span class="text-[10px] text-zinc-500 font-mono">
+                              SSE
+                            </span>
+</div>
+<p class="text-zinc-400 text-xs font-mono leading-relaxed truncate opacity-70">
+                            {"prompt":"Hello","max_new_tokens":8}
+                          </p>
+</div>
+</div>
+</div>
+<!-- Connector Node -->
+<div class="relative flex flex-col items-center">
+<div class="h-6 w-px bg-gradient-to-b from-white/10 to-transparent border-r border-dashed border-zinc-700"></div>
+<div class="my-2 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black border border-zinc-800 shadow-xl z-20">
+<div class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+<span class="text-[10px] font-medium text-zinc-400 font-mono">
+                          DECODE
+                        </span>
+</div>
+<div class="h-6 w-px bg-gradient-to-b from-transparent to-white/10 border-r border-dashed border-zinc-700"></div>
+</div>
+<!-- Card 2: Processed Event -->
+<div class="w-full bg-[#0c0c0e] border border-white/10 rounded-2xl p-5 shadow-2xl relative overflow-hidden">
+<!-- Glow Effect -->
+<div class="absolute top-0 right-0 w-32 h-32 bg-sky-500/5 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex items-center gap-3 mb-4">
+<svg aria-hidden="true" class="text-neutral-50 w-[20px] h-[20px]" data-icon="solar:database-bold-duotone" data-icon-replaced="true" data-width="20" height="20" role="img" stroke-width="2" style="width: 20px; height: 20px" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path class="" d="M12 10c4.418 0 8-1.79 8-4s-3.582-4-8-4s-8 1.79-8 4s3.582 4 8 4" fill="currentColor"></path>
+<path class="" d="M4 12v6c0 2.21 3.582 4 8 4s8-1.79 8-4v-6c0 2.21-3.582 4-8 4s-8-1.79-8-4" fill="currentColor" opacity=".5"></path>
+<path class="" d="M4 6v6c0 2.21 3.582 4 8 4s8-1.79 8-4V6c0 2.21-3.582 4-8 4S4 8.21 4 6" fill="currentColor" opacity=".7"></path>
+</svg>
+<span class="text-sm font-medium text-zinc-200">
+                          Token stream
+                        </span>
+<div class="ml-auto flex gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-zinc-700"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-zinc-700"></span>
+</div>
+</div>
+<!-- Data Row -->
+<div class="rounded-lg bg-zinc-900/50 border border-white/5 p-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-2 h-2 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.4)]"></div>
+<div class="flex flex-col min-w-0">
+<span class="text-xs font-medium text-white truncate">
+                              Generated token
+                            </span>
+<span class="text-[10px] text-zinc-500 font-mono truncate">
+                              text  ·  token_id  ·  elapsed_ms
+                            </span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<span class="px-1.5 py-0.5 rounded bg-zinc-800 border border-white/5 text-[10px] text-zinc-400 font-mono">
+                            Step
+                          </span>
+<div class="w-6 h-6 rounded bg-zinc-800 flex items-center justify-center border border-white/5">
+<span class="text-[10px] text-zinc-400">01</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<div class="flex flex-col bg-black/50 w-full z-20 border-white/5 border-t relative">
+<!-- Vertical Lines Background -->
+<div class="absolute inset-0 w-full h-full pointer-events-none z-0 flex justify-between px-6 md:px-12 opacity-50 md:opacity-100">
+<div class="w-px h-full bg-white/5"></div>
+<div class="w-px h-full bg-white/5 hidden sm:block"></div>
+<div class="w-px h-full bg-white/5 hidden md:block"></div>
+<div class="w-px h-full bg-white/5 hidden lg:block"></div>
+<div class="w-px h-full bg-white/5 hidden xl:block"></div>
+<div class="w-px h-full bg-white/5"></div>
+</div>
+<div class="z-10 md:px-12 lg:py-32 w-full max-w-[1400px] mr-auto ml-auto pt-24 pr-6 pb-24 pl-6 relative" id="benchmarks">
+<!-- Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-8">
+<h2 class="text-4xl md:text-6xl font-normal font-serif-custom text-white tracking-tight max-w-3xl leading-[0.95]">
+                  Explore the
+                  <span class="block italic text-zinc-500">
+                    benchmark suites
+                  </span>
+</h2>
+<div class="flex gap-3 shrink-0">
+<a class="group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition-all hover:bg-zinc-200" href="#experiments">
+                    Run a suite
+                    <svg aria-hidden="true" class="" data-icon="solar:arrow-right-linear" data-width="16" height="16" role="img" viewbox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 12h16m0 0l-6-6m6 6l-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+</svg>
+</a>
+<a class="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/10 bg-zinc-900 px-5 text-sm font-semibold text-white transition-all hover:bg-zinc-800 hover:border-white/20" href="#saved-runs">
+                    View saved runs
+                  </a>
+</div>
+</div>
+<!-- Carousel -->
+<div class="relative group w-full">
+<!-- Navigation Arrows -->
+<!-- Scroll Container with Alpha Mask -->
+<div class="flex overflow-x-auto -mx-6 no-scrollbar snap-x [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)] md:mx-0 md:[mask-image:linear-gradient(to_right,transparent,black_2%,black_98%,transparent)] md:pt-4 md:pl-12 mr-0 ml-0 pt-4 pr-6 pb-12 pl-6 gap-x-6 gap-y-6" style="mask-image: linear-gradient(90deg, transparent, black 10%, black 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, black 10%, black 90%, transparent);">
+<!-- Card 1 -->
+<a class="min-w-[320px] md:min-w-[440px] snap-center group/card cursor-pointer hover:-translate-y-2 transition-transform duration-500 ease-out" href="#suite-continuous_batching">
+<div class="aspect-[16/10] rounded-2xl bg-[#0c0c0e] border border-white/10 overflow-hidden relative mb-5 transition-all duration-500 group-hover/card:border-white/20 group-hover/card:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)]">
+<!-- Browser Chrome -->
+<div class="h-8 w-full border-b border-white/5 bg-zinc-900/50 flex items-center px-4 gap-1.5 backdrop-blur-sm relative z-20">
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+<div class="ml-4 h-4 w-32 rounded-full bg-zinc-800/50"></div>
+</div>
+<!-- Preview Content -->
+<div class="p-6 h-full bg-gradient-to-br from-zinc-900 to-black relative overflow-hidden">
+<div class="[background-size:16px_16px] opacity-20 absolute top-0 right-0 bottom-0 left-0"></div>
+<div class="relative z-10 flex flex-col gap-4">
+<h3 class="text-xl font-medium text-white tracking-tight">
+                            Continuous batching
+                          </h3>
+<p class="text-sm text-zinc-400">
+                            Measure request scheduling and decoding under load.
+                          </p>
+<div class="mt-4 flex gap-2">
+<span class="px-2 py-1 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-[10px] font-mono">
+                              Queue
+                            </span>
+<span class="px-2 py-1 rounded bg-sky-500/10 border border-sky-500/20 text-sky-300 text-[10px] font-mono">
+                              Batch
+                            </span>
+</div>
+<!-- Mini Graph UI -->
+<div class="mt-auto h-24 w-full bg-zinc-800/50 rounded border border-white/5 flex items-end p-2 gap-1 group-hover/card:gap-1.5 transition-all duration-500">
+<div class="w-1/5 bg-indigo-500/40 h-[40%] rounded-sm transition-all duration-500 group-hover/card:h-[50%]"></div>
+<div class="w-1/5 bg-indigo-500/50 h-[60%] rounded-sm transition-all duration-500 group-hover/card:h-[70%]"></div>
+<div class="w-1/5 bg-indigo-500/60 h-[30%] rounded-sm transition-all duration-500 group-hover/card:h-[45%]"></div>
+<div class="w-1/5 bg-indigo-500/70 h-[80%] rounded-sm transition-all duration-500 group-hover/card:h-[90%]"></div>
+<div class="w-1/5 bg-indigo-500 h-[75%] rounded-sm transition-all duration-500 group-hover/card:h-[85%]"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3 px-1">
+<div class="w-10 h-10 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white shrink-0 group-hover/card:border-white/30 transition-colors">
+<svg aria-hidden="true" class="" data-icon="solar:code-circle-bold-duotone" data-width="20" height="20" role="img" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path class="" d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2S2 6.477 2 12s4.477 10 10 10" fill="currentColor" opacity=".5"></path>
+<path d="M13.488 6.446a.75.75 0 0 1 .53.918l-2.588 9.66a.75.75 0 0 1-1.449-.389l2.589-9.659a.75.75 0 0 1 .918-.53M14.97 8.47a.75.75 0 0 1 1.06 0l.209.208c.635.635 1.165 1.165 1.529 1.642c.384.504.654 1.036.654 1.68s-.27 1.176-.654 1.68c-.364.477-.894 1.007-1.53 1.642l-.208.208a.75.75 0 1 1-1.06-1.06l.171-.172c.682-.682 1.139-1.14 1.434-1.528c.283-.37.347-.586.347-.77s-.064-.4-.347-.77c-.295-.387-.752-.846-1.434-1.528l-.171-.172a.75.75 0 0 1 0-1.06m-7 0a.75.75 0 0 1 1.06 1.06l-.171.172c-.682.682-1.138 1.14-1.434 1.528c-.283.37-.346.586-.346.77s.063.4.346.77c.296.387.752.846 1.434 1.528l.172.172a.75.75 0 1 1-1.061 1.06l-.208-.208c-.636-.635-1.166-1.165-1.53-1.642c-.384-.504-.653-1.036-.653-1.68s.27-1.176.653-1.68c.364-.477.894-1.007 1.53-1.642z" fill="currentColor"></path>
+</svg>
+</div>
+<div class="">
+<div class="text-sm font-semibold text-white">
+                          Continuous batching
+                        </div>
+<div class="text-xs text-zinc-500">Request scheduling</div>
+</div>
+</div>
+</a>
+<!-- Card 2 -->
+<a class="min-w-[320px] md:min-w-[440px] snap-center group/card cursor-pointer hover:-translate-y-2 transition-transform duration-500 ease-out" href="#suite-kv_cache">
+<div class="aspect-[16/10] rounded-2xl bg-[#0c0c0e] border border-white/10 overflow-hidden relative mb-5 transition-all duration-500 group-hover/card:border-white/20 group-hover/card:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)]">
+<div class="h-8 w-full border-b border-white/5 bg-zinc-900/50 flex items-center px-4 gap-1.5 backdrop-blur-sm relative z-20">
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+</div>
+<div class="p-6 h-full bg-zinc-900 relative overflow-hidden">
+<div class="absolute -right-10 -top-10 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl group-hover/card:bg-emerald-500/10 transition-colors duration-500"></div>
+<div class="relative z-10">
+<h3 class="text-xl font-medium text-white tracking-tight">
+                            KV cache
+                          </h3>
+<p class="text-sm text-zinc-400 mt-2">
+                            Compare cached and full-context decoding.
+                          </p>
+<div class="mt-8 space-y-2 font-mono text-[10px] text-zinc-500">
+<div class="flex gap-2 items-center">
+<span class="text-emerald-400">✓</span>
+                              prefill
+                              <span class="text-white">prompt</span>
+</div>
+<div class="flex gap-2 items-center">
+<span class="text-emerald-400">✓</span>
+                              decode
+                              <span class="text-white">token</span>
+</div>
+<div class="flex gap-2 items-center">
+<span class="text-emerald-400">✓</span>
+                              reuse
+                              <span class="text-red-400">cache</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3 px-1">
+<div class="w-10 h-10 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white shrink-0 group-hover/card:border-white/30 transition-colors">
+<svg aria-hidden="true" data-icon="solar:graph-up-bold-duotone" data-width="20" height="20" role="img" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path d="M2 12c0-4.714 0-7.071 1.464-8.536C4.93 2 7.286 2 12 2s7.071 0 8.535 1.464C22 4.93 22 7.286 22 12s0 7.071-1.465 8.535C19.072 22 16.714 22 12 22s-7.071 0-8.536-1.465C2 19.072 2 16.714 2 12" fill="currentColor" opacity=".5"></path>
+<path d="M14.5 10.75a.75.75 0 0 1 0-1.5H17a.75.75 0 0 1 .75.75v2.5a.75.75 0 0 1-1.5 0v-.69l-2.013 2.013a1.75 1.75 0 0 1-2.474 0l-1.586-1.586a.25.25 0 0 0-.354 0L7.53 14.53a.75.75 0 0 1-1.06-1.06l2.293-2.293a1.75 1.75 0 0 1 2.474 0l1.586 1.586a.25.25 0 0 0 .354 0l2.012-2.013z" fill="currentColor"></path>
+</svg>
+</div>
+<div class="">
+<div class="text-sm font-semibold text-white">
+                          KV cache
+                        </div>
+<div class="text-xs text-zinc-500">
+                          Decoder memory
+                        </div>
+</div>
+</div>
+</a>
+<!-- Card 3 -->
+<a class="min-w-[320px] md:min-w-[440px] snap-center group/card cursor-pointer hover:-translate-y-2 transition-transform duration-500 ease-out" href="#suite-prefix_caching">
+<div class="aspect-[16/10] rounded-2xl bg-[#0c0c0e] border border-white/10 overflow-hidden relative mb-5 transition-all duration-500 group-hover/card:border-white/20 group-hover/card:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)]">
+<div class="h-8 w-full border-b border-white/5 bg-zinc-900/50 flex items-center px-4 gap-1.5 backdrop-blur-sm relative z-20">
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+</div>
+<div class="p-6 h-full bg-zinc-900 relative flex items-center justify-center overflow-hidden">
+<div class="relative w-full max-w-[200px] h-32 border border-dashed border-zinc-700 rounded-lg flex items-center justify-center group-hover/card:border-zinc-500 transition-colors">
+<div class="absolute inset-0 bg-sky-500/5 group-hover/card:bg-sky-500/10 transition-colors"></div>
+<div class="text-center relative z-10">
+<div class="mx-auto w-8 h-8 bg-sky-500 rounded flex items-center justify-center text-white mb-2 shadow-[0_0_15px_rgba(14,165,233,0.5)] group-hover/card:scale-110 transition-transform">
+<svg aria-hidden="true" data-icon="solar:bolt-bold" data-width="16" height="16" role="img" viewbox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="m5.67 9.914l3.062-4.143c1.979-2.678 2.969-4.017 3.892-3.734s.923 1.925.923 5.21v.31c0 1.185 0 1.777.379 2.148l.02.02c.387.363 1.003.363 2.236.363c2.22 0 3.329 0 3.704.673l.018.034c.354.683-.289 1.553-1.574 3.29l-3.062 4.144c-1.98 2.678-2.969 4.017-3.892 3.734s-.923-1.925-.923-5.21v-.31c0-1.185 0-1.777-.379-2.148l-.02-.02c-.387-.363-1.003-.363-2.236-.363c-2.22 0-3.329 0-3.703-.673l-.019-.034c-.354-.683.289-1.552 1.574-3.29" fill="currentColor"></path>
+</svg>
+</div>
+<span class="text-xs font-mono text-sky-200">
+                              Prefix lookup
+                            </span>
+</div>
+<!-- Connection Line -->
+<div class="absolute -right-4 top-1/2 w-4 h-px bg-zinc-700"></div>
+<div class="absolute -right-6 top-1/2 w-2 h-2 rounded-full bg-zinc-700"></div>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3 px-1">
+<div class="w-10 h-10 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white shrink-0 group-hover/card:border-white/30 transition-colors">
+<svg aria-hidden="true" data-icon="solar:server-bold-duotone" data-width="20" height="20" role="img" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path d="M6 13h12c1.886 0 2.828 0 3.414.586S22 15.114 22 17s0 2.828-.586 3.414S19.886 21 18 21H6c-1.886 0-2.828 0-3.414-.586S2 18.886 2 17s0-2.828.586-3.414S4.114 13 6 13M6 3h12c1.886 0 2.828 0 3.414.586S22 5.114 22 7s0 2.828-.586 3.414S19.886 11 18 11H6c-1.886 0-2.828 0-3.414-.586S2 8.886 2 7s0-2.828.586-3.414S4.114 3 6 3" fill="currentColor" opacity=".5"></path>
+<path d="M10.25 7a.75.75 0 0 1 .75-.75h7a.75.75 0 0 1 0 1.5h-7a.75.75 0 0 1-.75-.75m-5 0A.75.75 0 0 1 6 6.25h2a.75.75 0 0 1 0 1.5H6A.75.75 0 0 1 5.25 7m5 10a.75.75 0 0 1 .75-.75h7a.75.75 0 0 1 0 1.5h-7a.75.75 0 0 1-.75-.75m-5 0a.75.75 0 0 1 .75-.75h2a.75.75 0 0 1 0 1.5H6a.75.75 0 0 1-.75-.75" fill="currentColor"></path>
+</svg>
+</div>
+<div class="">
+<div class="text-sm font-semibold text-white">
+                          Prefix caching
+                        </div>
+<div class="text-xs text-zinc-500">Shared prompt prefixes</div>
+</div>
+</div>
+</a>
+<!-- Card 4 -->
+<a class="min-w-[320px] md:min-w-[440px] snap-center group/card cursor-pointer hover:-translate-y-2 transition-transform duration-500 ease-out" href="#suite-speculative_decoding">
+<div class="aspect-[16/10] rounded-2xl bg-[#0c0c0e] border border-white/10 overflow-hidden relative mb-5 transition-all duration-500 group-hover/card:border-white/20 group-hover/card:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)]">
+<div class="h-8 w-full border-b border-white/5 bg-zinc-900/50 flex items-center px-4 gap-1.5 backdrop-blur-sm relative z-20">
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+<div class="w-2 h-2 rounded-full bg-zinc-600/50"></div>
+</div>
+<div class="p-6 h-full bg-zinc-900 flex flex-col relative overflow-hidden">
+<div class="flex items-center justify-between mb-4 relative z-10">
+<span class="text-xs font-mono text-zinc-500">
+                            Draft &amp; verify
+                          </span>
+<span class="text-[10px] bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-400">
+                            JSON
+                          </span>
+</div>
+<div class="flex-1 rounded bg-black border border-white/5 p-3 font-mono text-[10px] text-zinc-400 leading-relaxed overflow-hidden relative z-10 group-hover/card:border-white/10 transition-colors">
+<span class="text-purple-400">{</span>
+                            "phase":
+                          <span class="text-orange-400">"draft"</span>
+                          ,  "next":
+                          <span class="text-emerald-400">"verify"</span>
+                          ,  "target":
+                          <span class="text-purple-400">{</span>
+                              "type":
+                          <span class="text-orange-400">"causal"</span>
+                            
+                          <span class="text-purple-400">}</span>
+<span class="text-purple-400">}</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3 px-1">
+<div class="w-10 h-10 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white shrink-0 group-hover/card:border-white/30 transition-colors">
+<svg aria-hidden="true" data-icon="solar:database-bold-duotone" data-width="20" height="20" role="img" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 10c4.418 0 8-1.79 8-4s-3.582-4-8-4s-8 1.79-8 4s3.582 4 8 4" fill="currentColor"></path>
+<path d="M4 12v6c0 2.21 3.582 4 8 4s8-1.79 8-4v-6c0 2.21-3.582 4-8 4s-8-1.79-8-4" fill="currentColor" opacity=".5"></path>
+<path d="M4 6v6c0 2.21 3.582 4 8 4s8-1.79 8-4V6c0 2.21-3.582 4-8 4S4 8.21 4 6" fill="currentColor" opacity=".7"></path>
+</svg>
+</div>
+<div class="">
+<div class="text-sm font-semibold text-white">
+                          Speculative decoding
+                        </div>
+<div class="text-xs text-zinc-500">Draft and target models</div>
+</div>
+</div>
+</a>
+</div>
+</div>
+</div>
+</div>
+<div class="z-20 flex flex-col w-full border-white/5 border-t relative">
+<!-- CTA Content -->
+<section class="z-10 md:px-12 w-full max-w-[1400px] border-white/5 border-b mr-auto ml-auto pt-32 pr-6 pb-24 pl-6 relative">
+<div class="flex flex-col items-center text-center max-w-4xl mx-auto">
+<h2 class="text-5xl md:text-7xl lg:text-8xl font-serif-custom font-normal text-white tracking-tight mb-8 drop-shadow-2xl">
+                  Ready for your
+                  <span class="bg-clip-text animate-gradient-x italic text-transparent bg-gradient-to-r from-sky-300 via-indigo-400 to-sky-300 pr-2">
+                    first token?
+                  </span>
+</h2>
+<p class="text-lg md:text-xl text-zinc-400 font-light mb-12 max-w-2xl">
+                  Load a checkpoint and send a prompt to see how your hardware handles generation.
+                </p>
+<div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+<a class="group relative inline-flex h-12 items-center justify-center overflow-hidden rounded-full bg-white px-8 font-semibold text-black transition-all hover:bg-zinc-200 hover:scale-105" href="#workspace">
+<span class="mr-2">Open workbench</span>
+<svg aria-hidden="true" data-icon="solar:arrow-right-linear" data-width="20" height="20" role="img" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 12h16m0 0l-6-6m6 6l-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+</svg>
+</a>
+<a class="inline-flex h-12 items-center justify-center rounded-full border border-white/10 bg-zinc-900 px-8 font-semibold text-white transition-all hover:bg-zinc-800 hover:border-white/20" href="/docs">
+                    View API
+                  </a>
+</div>
+</div>
+</section>
+<!-- Footer Content -->
+<footer class="md:px-12 bg-black/50 w-full max-w-[1400px] z-10 mr-auto ml-auto pt-16 pr-6 pb-16 pl-6 relative">
+<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-10 mb-16">
+<!-- Brand Column -->
+<div class="col-span-2 lg:col-span-2 pr-8">
+<div class="flex items-center gap-2 mb-6">
+<div class="flex text-white bg-gradient-to-br from-sky-500 to-blue-600 w-8 h-8 rounded-full items-center justify-center shadow-[0_0_15px_rgba(14,165,233,0.4)]">
+<svg aria-hidden="true" class="w-[20px] h-[20px]" data-icon="solar:box-bold-duotone" data-icon-replaced="true" data-icon-set="solar" data-solar="database-bold-duotone" data-width="20" height="20" role="img" stroke-width="2" style="width: 20px; height: 20px; color: rgb(255, 255, 255);" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 10c4.418 0 8-1.79 8-4s-3.582-4-8-4s-8 1.79-8 4s3.582 4 8 4" fill="#ffffff"></path>
+<path d="M4 12v6c0 2.21 3.582 4 8 4s8-1.79 8-4v-6c0 2.21-3.582 4-8 4s-8-1.79-8-4" fill="#ffffff" opacity=".5"></path>
+<path d="M4 6v6c0 2.21 3.582 4 8 4s8-1.79 8-4V6c0 2.21-3.582 4-8 4S4 8.21 4 6" fill="#ffffff" opacity=".7"></path>
+</svg>
+</div>
+<span class="text-xl font-semibold text-white tracking-tight">
+                      TokenForge
+                    </span>
+</div>
+<p class="leading-relaxed text-sm text-zinc-500 mb-6">
+                    A local research platform for measuring language model inference on GPU.
+                  </p>
+<div class="flex gap-4">
+
+<a aria-label="TokenForge on GitHub" class="text-zinc-500 hover:text-white transition-colors" href="https://github.com/prathamsingh404/TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform">
+<svg aria-hidden="true" data-icon="simple-icons:github" data-width="18" height="18" role="img" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="currentColor"></path>
+</svg>
+</a>
+
+
+</div>
+</div>
+<!-- Links Column 1 -->
+<div class="">
+<h4 class="text-sm font-semibold text-white mb-4">Workbench</h4>
+<ul class="space-y-3 text-sm text-zinc-500">
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#model-setup">
+                        Model setup
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="#generation">
+                        Generation
+                      </a>
+</li>
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#telemetry">
+                        Telemetry
+                      </a>
+</li>
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#experiment-log">
+                        Experiment log
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="#saved-runs">
+                        Saved runs
+                      </a>
+</li>
+</ul>
+</div>
+<!-- Links Column 2 -->
+<div class="">
+<h4 class="text-sm font-semibold text-white mb-4">
+                    Resources
+                  </h4>
+<ul class="space-y-3 text-sm text-zinc-500">
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="https://github.com/prathamsingh404/TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform#readme">
+                        Project README
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="/docs">
+                        API reference
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="https://github.com/prathamsingh404/TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform">
+                        Source code
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="/reports/audit/assessment.md">
+                        Validation report
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="/reports/audit/prior-art.md">
+                        Research notes
+                      </a>
+</li>
+</ul>
+</div>
+<!-- Links Column 3 -->
+<div class="">
+<h4 class="text-sm font-semibold text-white mb-4">Benchmarks</h4>
+<ul class="space-y-3 text-sm text-zinc-500">
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#suite-benchmark_engine">
+                        Inference
+                      </a>
+</li>
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#suite-quantization">
+                        Quantization
+                      </a>
+</li>
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#suite-continuous_batching">
+                        Batching
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="#suite-kv_cache">
+                        KV cache
+                      </a>
+</li>
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#suite-speculative_decoding">
+                        Speculative decoding
+                      </a>
+</li>
+</ul>
+</div>
+<!-- Links Column 4 -->
+<div class="">
+<h4 class="text-sm font-semibold text-white mb-4">Platform</h4>
+<ul class="space-y-3 text-sm text-zinc-500">
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#overview">
+                        Overview
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="#workflows">
+                        Workflows
+                      </a>
+</li>
+<li class="">
+<a class="hover:text-sky-400 transition-colors" href="#pipeline">
+                        Pipeline
+                      </a>
+</li>
+<li>
+<a class="hover:text-sky-400 transition-colors" href="#benchmarks">
+                        Benchmarks
+                      </a>
+</li>
+</ul>
+</div>
+</div>
+<div class="flex flex-col md:flex-row justify-between items-center pt-8 border-t border-white/5 text-xs text-zinc-600">
+<p>TokenForge · GPU inference research</p>
+<div class="flex gap-6 mt-4 md:mt-0">
+<span class="flex items-center gap-1.5" id="footer-state">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    Connecting to server
+                  </span>
+</div>
+</div>
+</footer>
+</div>
+</div>
+</div>
 </main>
+
+
+{% include "workbench.html" %}
 </body></html>

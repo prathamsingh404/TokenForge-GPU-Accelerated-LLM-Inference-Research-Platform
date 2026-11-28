@@ -1,0 +1,50 @@
+D:\Antigravity IDE\TokenForge-GPU-Accelerated-LLM-Inference-Research-Platform\.venv\Lib\site-packages\triton\knobs.py:524: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+        Triton Vector Add Benchmark
+┌────────────┬─────────────┬──────────────┐
+│       Size │ Triton (ms) │ PyTorch (ms) │
+├────────────┼─────────────┼──────────────┤
+│      1,024 │      0.0831 │       0.0228 │
+│     65,536 │      0.0824 │       0.0325 │
+│  1,000,000 │      0.0617 │       0.0259 │
+│ 10,000,000 │      0.3952 │       0.3987 │
+└────────────┴─────────────┴──────────────┘
+     Triton Matmul Benchmark (FP16)
+┌───────────┬─────────────┬─────────────┐
+│      Size │ Triton (ms) │ cuBLAS (ms) │
+├───────────┼─────────────┼─────────────┤
+│   128x128 │      0.0491 │      0.0298 │
+│   256x256 │      0.0455 │      0.0247 │
+│   512x512 │      0.0468 │      0.0472 │
+│ 1024x1024 │      0.0849 │      0.0908 │
+│ 2048x2048 │      0.7088 │      0.6516 │
+└───────────┴─────────────┴─────────────┘
+        Triton vs PyTorch Softmax Benchmark
+┌───────────┬─────────────┬──────────────┬─────────┐
+│ Shape     │ Triton (ms) │ PyTorch (ms) │ Speedup │
+├───────────┼─────────────┼──────────────┼─────────┤
+│ 128×128   │      0.1072 │       0.0487 │   0.45x │
+│ 256×512   │      0.0848 │       0.0421 │   0.50x │
+│ 512×1024  │      0.1476 │       0.0283 │   0.19x │
+│ 1024×2048 │      0.0646 │       0.0275 │   0.43x │
+│ 2048×4096 │      0.2227 │       0.2522 │   1.13x │
+│ 4096×8192 │      0.9357 │       0.9909 │   1.06x │
+└───────────┴─────────────┴──────────────┴─────────┘
+        Triton LayerNorm Benchmark
+┌───────────┬─────────────┬──────────────┐
+│      Size │ Triton (ms) │ PyTorch (ms) │
+├───────────┼─────────────┼──────────────┤
+│   128x768 │      0.1522 │       0.0521 │
+│  256x1024 │      0.2195 │       0.0642 │
+│  512x2048 │      0.1094 │       0.0412 │
+│ 1024x4096 │      0.0937 │       0.0544 │
+└───────────┴─────────────┴──────────────┘
+          Triton Fused Attention Benchmark
+┌──────────────────────┬─────────────┬──────────────┐
+│ Shape (B, H, Seq, D) │ Triton (ms) │ PyTorch (ms) │
+├──────────────────────┼─────────────┼──────────────┤
+│           1x8x256x64 │      0.2193 │       0.0568 │
+│           1x8x512x64 │      0.2125 │       0.0781 │
+│          1x8x1024x64 │      0.1454 │       0.2076 │
+└──────────────────────┴─────────────┴──────────────┘
+[triton_kernels complete, exit 0]

@@ -1,0 +1,55 @@
+<dialog id="workbench" aria-labelledby="workspace-title"><div class="lab-shell">
+<button type="button" id="close-lab" aria-label="Close workbench">×</button>
+
+  <div class="intro"><div><h2 id="workspace-title">Inference workbench</h2><p role="status" id="connection">Connecting</p></div>
+    <dl class="runtime"><div><dt>Device</dt><dd id="device">Checking hardware…</dd></div><div><dt>Runtime</dt><dd id="runtime">Checking software…</dd></div></dl>
+  </div>
+<div class="lab-navigation" aria-label="Workbench views" role="group"><button type="button" data-view="console">Console</button><button type="button" data-view="experiments">Experiments</button></div>
+  <section class="instrument" aria-labelledby="telemetry">
+    <div class="instrument-head"><h2 id="telemetry">Run telemetry</h2><span id="capture">Awaiting generation</span></div>
+    <div class="readouts">
+      <div><h3>Generation throughput</h3><p><strong id="rate">—</strong> <span>tok/s</span></p><small>Since generation started</small></div>
+      <div><h3>Time to first token</h3><p><strong id="ttft">—</strong> <span>ms</span></p><small>Server-side elapsed time</small></div>
+      <div><h3>Device memory</h3><p><strong id="memory">—</strong> <span>GiB</span></p><small id="capacity">Reading device capacity</small></div>
+      <figure><figcaption>Throughput by token</figcaption><canvas id="trace" width="350" height="68" aria-label="Throughput plot for the latest generation" role="img"></canvas><small id="trace-note">No tokens recorded yet</small></figure>
+    </div>
+  </section>
+  <div class="bench">
+    <section class="settings" aria-labelledby="model-title"><h2 id="model-title">Model setup</h2>
+      <form id="model-form">
+        <div class="model-presets" role="group" aria-label="Small instruction models">
+          <button type="button" data-checkpoint="Qwen/Qwen2.5-0.5B-Instruct">Qwen 0.5B</button>
+          <button type="button" data-checkpoint="HuggingFaceTB/SmolLM2-360M-Instruct">SmolLM2 360M</button>
+        </div>
+        <label for="model">Checkpoint</label>
+        <input id="model" list="models" required value="Qwen/Qwen2.5-0.5B-Instruct" spellcheck="false" autocomplete="off">
+        <datalist id="models"><option value="Qwen/Qwen2.5-0.5B-Instruct">Recommended for prompts</option><option value="HuggingFaceTB/SmolLM2-360M-Instruct">Smaller instruction model</option><option value="EleutherAI/gpt-neo-125m"></option><option value="gpt2"></option><option value="meta-llama/Llama-3.2-1B-Instruct"></option><option value="Qwen/Qwen2.5-1.5B-Instruct"></option></datalist>
+        <small>Choose an instruction model for questions, or enter a local snapshot path.</small>
+        <label for="precision">Weight precision</label>
+        <select id="precision"><option>FP16</option><option>FP32</option><option>INT8</option><option>INT4</option></select>
+        <label class="check"><input type="checkbox" id="kv" checked>Reuse the KV cache</label>
+        <button class="primary" id="load">Load model</button>
+        <p class="status" id="model-status" role="status">No checkpoint loaded.</p>
+      </form>
+    </section>
+    <section class="generation" aria-labelledby="gen-title"><h2 id="gen-title">Generation console</h2>
+      <form id="generate-form">
+        <p id="prompt-mode" class="status"></p>
+        <label for="prompt">Prompt</label><textarea id="prompt" rows="3" required placeholder="Enter a prompt for the model…"></textarea>
+        <div class="actions"><label for="limit">Output limit <input id="limit" type="number" value="96" min="1" max="2048" required> tokens</label><button id="generate" disabled>Generate text</button></div>
+      </form>
+      <div class="output"><h3>Model output</h3><p class="status" role="status" id="generation-status">Load a checkpoint, then submit a prompt.</p><div id="history"></div></div>
+    </section>
+  </div>
+  <section id="experiments" class="experiments"><h2>Experiments</h2>
+    <div class="experiments-grid"><div><h3>Run a benchmark</h3><p>Run the suite with its own model defaults. Output appears in the experiment log.</p>
+    <form id="suite-form"><label for="suite">Benchmark suite</label><select id="suite">
+      <option value="benchmark_engine">Inference benchmark</option><option value="quantization">FP16 quantization baseline</option><option value="continuous_batching">Continuous batching</option><option value="kv_cache">KV cache</option><option value="prefix_caching">Prefix caching</option><option value="speculative_decoding">Speculative decoding</option><option value="cuda_kernels">CUDA kernels</option><option value="triton_kernels">Triton kernels</option></select><div class="suite-actions"><button id="run-suite">Run suite</button><button type="button" id="stop-suite" hidden>Stop suite</button></div></form>
+    <p role="status" class="status" id="suite-status"></p><details id="log-panel"><summary>Experiment log</summary><pre id="log">No suite started in this session.</pre></details></div>
+    <div><h3>Kernel profile</h3><p>Capture a CUDA trace for the checkpoint in Model setup and inspect the time spent in GPU operations.</p>
+      <button id="profile">Capture profile</button><p role="status" class="status" id="profile-status"></p><a id="report" hidden href="/api/profile/results" target="_blank" rel="noopener">Open trace report</a>
+    </div></div>
+    <h3 class="saved">Recorded inference runs</h3><p id="runs-status" class="status" role="status">Reading local results…</p>
+    <div class="table-wrap"><table hidden id="runs"><thead><tr><th scope="col">Experiment</th><th scope="col">Model</th><th scope="col">Precision</th><th scope="col">Mean tok/s</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</div></dialog>

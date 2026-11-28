@@ -1,0 +1,36 @@
+[
+  {
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "questions": [
+      {
+        "question": "What is the capital of France? Answer in one word.",
+        "answer": "Paris",
+        "steps": 2,
+        "first_token_ms": 195.5551999853924
+      },
+      {
+        "question": "What is 2 + 3? Answer with just the number.",
+        "answer": "5",
+        "steps": 2,
+        "first_token_ms": 184.32080000638962
+      }
+    ]
+  },
+  {
+    "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+    "questions": [
+      {
+        "question": "What is the capital of France? Answer in one word.",
+        "answer": "Paris",
+        "steps": 2,
+        "first_token_ms": 207.99120000447147
+      },
+      {
+        "question": "What is 2 + 3? Answer with just the number.",
+        "answer": "2 + 3 = 5",
+        "steps": 8,
+        "first_token_ms": 196.97639998048544
+      }
+    ]
+  }
+]

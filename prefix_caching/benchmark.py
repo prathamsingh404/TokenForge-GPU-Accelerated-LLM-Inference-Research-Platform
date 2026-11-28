@@ -10,6 +10,7 @@ caching vs full re-computation.
 import time
 from typing import Optional
 
+import torch
 from rich.console import Console
 from rich.table import Table
 
@@ -43,9 +44,14 @@ def run_prefix_caching_benchmark(
     model_name: Optional[str] = None,
     max_new_tokens: int = 32,
     num_queries: int = 8,
+    dtype: torch.dtype = torch.float32,
 ):
     """
     Run queries with and without prefix caching and compare.
+
+    The parity benchmark uses FP32 because splitting prefill into two
+    matrix products can change nearly tied greedy logits in FP16.
+    Both timed paths always use the same requested precision.
     """
     cfg = get_config()
     model_name = model_name or cfg.models.small_model
@@ -54,15 +60,16 @@ def run_prefix_caching_benchmark(
     queries = USER_QUERIES[:num_queries]
 
     console.print(f"\n[bold magenta]{'='*60}[/]")
-    console.print(f"[bold magenta]Prefix Caching Benchmark[/]")
+    console.print("[bold magenta]Prefix Caching Benchmark[/]")
     console.print(f"[bold magenta]Model: {model_name}[/]")
+    console.print(f"[bold magenta]Precision: {dtype}[/]")
     console.print(f"[bold magenta]Queries: {num_queries} with shared prefix[/]")
     console.print(f"[bold magenta]{'='*60}[/]\n")
 
     # --- Without prefix caching ---
     console.print("[cyan]→ Without prefix caching (full prefill each time)...[/]")
     engine_no_cache = PrefixCacheEngine(
-        model_name=model_name, max_cache_entries=0
+        model_name=model_name, max_cache_entries=0, dtype=dtype
     )
 
     no_cache_times = []
@@ -82,7 +89,7 @@ def run_prefix_caching_benchmark(
     # --- With prefix caching ---
     console.print("\n[cyan]→ With prefix caching...[/]")
     engine_cached = PrefixCacheEngine(
-        model_name=model_name, max_cache_entries=50
+        model_name=model_name, max_cache_entries=50, dtype=dtype
     )
 
     # Tokenization boundaries can change when a suffix is appended.
@@ -103,7 +110,7 @@ def run_prefix_caching_benchmark(
         prompt = SYSTEM_PREFIX + query
         text, stats = engine_cached.generate(prompt, max_new_tokens=max_new_tokens)
         if text != reference_outputs[i]:
-            raise RuntimeError("Cached generation disagrees with uncached reference")
+            raise RuntimeError(f"Query {i+1}: cached generation disagrees with the uncached {dtype} reference")
         cached_times.append(stats["total_time_s"])
         hit = "HIT" if stats["cache_hit"] else "MISS"
         console.print(
@@ -133,6 +140,7 @@ def run_prefix_caching_benchmark(
     console.print(table)
 
     return {
+        "dtype": str(dtype),
         "avg_no_cache": avg_no_cache,
         "avg_cached": avg_cached,
         "speedup": speedup,

@@ -17,6 +17,12 @@ $env:TOKENFORGE_DB = "experiments/local.sqlite"
 
 The first online invocation downloads the tokenizer and checkpoint. A local snapshot path also works. JSON contains each timed generation, token IDs, timestamps, device and software versions, precision, sample counts and the experiment ID when SQLite persistence is enabled. Model loading, tokenization and detokenization fall outside the generation timer. Add `--no-db` for a JSON-only persistence policy. `setup_env.py` checks the active installation. `TOKENFORGE_DATA_DIR` selects the root for reports, traces and experiment outputs.
 
+## Ask a model a question locally
+
+Start the dashboard with `.venv/Scripts/tokenforge.exe dashboard`, open the printed local URL, and select **Open workbench**. Choose **Qwen/Qwen2.5-0.5B-Instruct** in FP16, click **Load model**, enter a question, and click **Generate text**. **HuggingFaceTB/SmolLM2-360M-Instruct** is a smaller alternative. The first load downloads the weights to your Hugging Face cache. To run offline afterward, set `HF_HUB_OFFLINE=1` before starting the server, or enter a downloaded snapshot directory in Model setup.
+
+The console formats each question with the checkpoint’s chat template when available. Each submission is independent. Base models such as GPT-Neo continue the text you enter. The generation API accepts `"prompt_format": "auto"` for the console behavior and defaults to raw completion for benchmark clients.
+
 ## Other entry points
 
 ```powershell

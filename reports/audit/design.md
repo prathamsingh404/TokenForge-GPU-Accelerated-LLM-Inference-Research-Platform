@@ -1,5 +1,7 @@
 # Inference workbench design audit
 
+The original audit below describes the previous interface. The current dashboard uses the supplied Aura AI Automation 84 export, including its animated background, pipeline nodes, workflow cards, horizontal gallery, and responsive layouts. Its prompts and benchmark controls open the local workbench. The fonts, scene, textures, and styles ship with the application.
+
 The dashboard serves engineers running local language models. Their first decision is which checkpoint to load. Their next question is whether a real generation produced the timing and memory values they see. The previous template hid experiment navigation on small screens, offered a mobile menu without a handler, displayed readiness before loading weights, and treated each measurement and control as a separate glass card. Inline particle animation and three external script dependencies competed with the work and made offline presentation fragile.
 
 ## Implemented interface
