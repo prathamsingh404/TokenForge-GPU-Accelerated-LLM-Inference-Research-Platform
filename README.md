@@ -25,6 +25,13 @@ The console formats each question with the checkpoint’s chat template when ava
 
 ## Other entry points
 
+To run the handwritten CUDA benchmarks with the tested CUDA 13.0 PyTorch wheel, install the optional runtime compiler dependencies in the same environment. The dashboard's **CUDA kernels** suite and the module command below compile the same device code. CuPy uses NVIDIA NVRTC when installed. Environments using the existing PyTorch C++ extension build require Ninja, nvcc, and a compatible host C++ compiler.
+
+```powershell
+uv pip install --python .venv/Scripts/python.exe "cupy-cuda13x>=14,<15" "nvidia-cuda-runtime>=13.0,<13.1" "nvidia-cuda-crt>=13.0,<13.1"
+.venv/Scripts/python.exe -m cuda_kernels.benchmark
+```
+
 ```powershell
 .venv/Scripts/tokenforge.exe benchmark --workload coding --scheduler round_robin --duration 2 --num-users 10 --batch-size 4 --output experiments/simulation
 .venv/Scripts/tokenforge.exe profile --model EleutherAI/gpt-neo-125m --depth kernel --max-tokens 4 --output experiments/traces

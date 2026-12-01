@@ -11,15 +11,12 @@ Uses two parallel reductions for population mean and variance.
 import torch
 from torch.utils.cpp_extension import load_inline
 
+from cuda_kernels import runtime
 
-CUDA_SOURCE = r"""
-#include <torch/extension.h>
-#include <cuda_runtime.h>
-#include <c10/cuda/CUDAStream.h>
-#include <c10/cuda/CUDAException.h>
 
+DEVICE_SOURCE = r"""
 // Each block normalizes one row (one token in the sequence).
-__global__ void layernorm_kernel(
+extern "C" __global__ void layernorm_kernel(
     const float* __restrict__ input,
     const float* __restrict__ gamma,
     const float* __restrict__ beta,
@@ -78,6 +75,14 @@ __global__ void layernorm_kernel(
     }
 }
 
+"""
+
+CUDA_SOURCE = """
+#include <torch/extension.h>
+#include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
+""" + DEVICE_SOURCE + r"""
 torch::Tensor layernorm_cuda(
     torch::Tensor input,
     torch::Tensor gamma,
@@ -138,10 +143,17 @@ def layernorm(
     eps: float = 1e-5,
 ) -> torch.Tensor:
     """Custom CUDA LayerNorm."""
-    mod = _get_module()
-    return mod.layernorm_cuda(
-        x.float().cuda().contiguous(), gamma.float().cuda().contiguous(), beta.float().cuda().contiguous(), eps
-    )
+    x, gamma, beta = runtime.fp32(x), runtime.fp32(gamma), runtime.fp32(beta)
+    if not runtime.use_nvrtc():
+        return _get_module().layernorm_cuda(x, gamma, beta, eps)
+    if x.ndim != 2 or not x.numel() or gamma.shape != (x.shape[1],) or beta.shape != gamma.shape:
+        raise ValueError("Expected a nonempty matrix and matching affine vectors")
+    rows, cols = x.shape
+    out = torch.empty_like(x)
+    threads = runtime.reduction_threads(cols)
+    runtime.launch(DEVICE_SOURCE, "layernorm_kernel", (rows,), (threads,),
+                   (x, gamma, beta, out), (rows, cols, float(eps)), threads * 8)
+    return out
 
 
 def benchmark_layernorm(sizes: list[tuple] = None, num_runs: int = 50):

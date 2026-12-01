@@ -24,6 +24,7 @@ dependencies = [
 tokenforge = "tokenforge.cli:main"
 
 [project.optional-dependencies]
+cuda13-kernels = ["cupy-cuda13x>=14,<15", "nvidia-cuda-runtime>=13.0,<13.1", "nvidia-cuda-crt>=13.0,<13.1"]
 dashboard = ["fastapi>=0.115.0", "uvicorn[standard]>=0.34.0", "jinja2>=3.1.0", "aiosqlite>=0.21.0", "websockets>=14.0"]
 research = ["bitsandbytes>=0.45", "matplotlib>=3.9", "pandas>=2.2"]
 test = ["pytest>=8", "httpx>=0.28"]

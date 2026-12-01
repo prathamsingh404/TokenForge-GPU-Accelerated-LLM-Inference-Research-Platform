@@ -93,6 +93,8 @@ experiments/template-validation/*
 !experiments/template-validation/prefix-numerics.log
 !experiments/template-validation/prefix_caching-retest.log
 !experiments/template-validation/cuda_kernels-api.log
+!experiments/template-validation/cuda-nvrtc.log
+!experiments/template-validation/pytest-cuda-nvrtc.log
 !experiments/template-validation/triton_kernels-api.log
 !experiments/template-validation/desktop-motion.png
 !experiments/template-validation/dashboard-390.png

@@ -13,19 +13,16 @@ Comparing these demonstrates why memory hierarchy matters.
 import torch
 from torch.utils.cpp_extension import load_inline
 
+from cuda_kernels import runtime
 
-CUDA_SOURCE = r"""
-#include <torch/extension.h>
-#include <cuda_runtime.h>
-#include <c10/cuda/CUDAStream.h>
-#include <c10/cuda/CUDAException.h>
 
+DEVICE_SOURCE = r"""
 #define TILE_SIZE 16
 
 // --- Naive Matrix Multiply ---
 // Each thread computes one element of C by iterating over the shared dimension.
 // Every access goes to global memory (slow).
-__global__ void matmul_naive_kernel(
+extern "C" __global__ void matmul_naive_kernel(
     const float* __restrict__ A,
     const float* __restrict__ B,
     float* __restrict__ C,
@@ -46,7 +43,7 @@ __global__ void matmul_naive_kernel(
 // --- Tiled Matrix Multiply ---
 // Uses shared memory to load tiles of A and B, reducing global memory traffic.
 // Each tile fits in shared memory (fast SRAM on the SM).
-__global__ void matmul_tiled_kernel(
+extern "C" __global__ void matmul_tiled_kernel(
     const float* __restrict__ A,
     const float* __restrict__ B,
     float* __restrict__ C,
@@ -85,6 +82,14 @@ __global__ void matmul_tiled_kernel(
     }
 }
 
+"""
+
+CUDA_SOURCE = """
+#include <torch/extension.h>
+#include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
+""" + DEVICE_SOURCE + r"""
 torch::Tensor matmul_naive(torch::Tensor A, torch::Tensor B) {
     TORCH_CHECK(A.dim() == 2 && B.dim() == 2, "Inputs must be 2D");
     int M = A.size(0), K = A.size(1), N = B.size(1);
@@ -144,14 +149,27 @@ def _get_module():
     return _module
 
 
+def _matmul(a, b, name):
+    a, b = runtime.fp32(a), runtime.fp32(b)
+    if not runtime.use_nvrtc():
+        return getattr(_get_module(), name)(a, b)
+    if a.ndim != 2 or b.ndim != 2 or a.shape[1] != b.shape[0]:
+        raise ValueError("Expected two matrices with matching inner dimensions")
+    m, k = a.shape
+    n = b.shape[1]
+    out = a.new_zeros((m, n))
+    if m and n and k:
+        runtime.launch(DEVICE_SOURCE, name + "_kernel", ((n + 15) // 16, (m + 15) // 16), (16, 16),
+                       (a, b, out), (m, n, k))
+    return out
+
+
 def matmul_naive(A: torch.Tensor, B: torch.Tensor) -> torch.Tensor:
-    mod = _get_module()
-    return mod.matmul_naive(A.float().cuda().contiguous(), B.float().cuda().contiguous())
+    return _matmul(A, B, "matmul_naive")
 
 
 def matmul_tiled(A: torch.Tensor, B: torch.Tensor) -> torch.Tensor:
-    mod = _get_module()
-    return mod.matmul_tiled(A.float().cuda().contiguous(), B.float().cuda().contiguous())
+    return _matmul(A, B, "matmul_tiled")
 
 
 def benchmark_matmul(sizes: list[int] = None, num_runs: int = 20):

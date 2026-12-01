@@ -15,14 +15,11 @@ Grid layout:
 import torch
 from torch.utils.cpp_extension import load_inline
 
+from cuda_kernels import runtime
 
-CUDA_SOURCE = """
-#include <torch/extension.h>
-#include <cuda_runtime.h>
-#include <c10/cuda/CUDAStream.h>
-#include <c10/cuda/CUDAException.h>
 
-__global__ void vector_add_kernel(
+DEVICE_SOURCE = """
+extern "C" __global__ void vector_add_kernel(
     const float* __restrict__ a,
     const float* __restrict__ b,
     float* __restrict__ c,
@@ -34,6 +31,14 @@ __global__ void vector_add_kernel(
     }
 }
 
+"""
+
+CUDA_SOURCE = """
+#include <torch/extension.h>
+#include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
+""" + DEVICE_SOURCE + """
 torch::Tensor vector_add_cuda(torch::Tensor a, torch::Tensor b) {
     TORCH_CHECK(a.device().is_cuda(), "Input a must be on CUDA");
     TORCH_CHECK(b.device().is_cuda(), "Input b must be on CUDA");
@@ -79,8 +84,17 @@ def _get_module():
 
 def vector_add(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     """Add two vectors using a custom CUDA kernel."""
-    mod = _get_module()
-    return mod.vector_add_cuda(a.float().cuda().contiguous(), b.float().cuda().contiguous())
+    a, b = runtime.fp32(a), runtime.fp32(b)
+    if a.shape != b.shape:
+        raise ValueError("Vector shapes must match")
+    if not a.numel():
+        return torch.empty_like(a)
+    if not runtime.use_nvrtc():
+        return _get_module().vector_add_cuda(a, b)
+    out = torch.empty_like(a)
+    runtime.launch(DEVICE_SOURCE, "vector_add_kernel", ((a.numel() + 255) // 256,), (256,),
+                   (a, b, out), (a.numel(),))
+    return out
 
 
 def benchmark_vector_add(sizes: list[int] = None, num_runs: int = 100):

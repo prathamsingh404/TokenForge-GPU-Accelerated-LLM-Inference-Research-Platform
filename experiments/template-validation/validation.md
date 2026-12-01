@@ -17,7 +17,7 @@ Both checkpoints generated through the local service with Hugging Face offline m
 
 | Check | Result |
 | --- | --- |
-| Python suite with all GPU, Triton and checkpoint tests enabled | 45 passed and 3 precision subtests passed. [Test log](pytest.log) |
+| Python suite with GPU, Triton, handwritten CUDA, and checkpoint tests enabled | 51 tests and 3 precision subtests passed on the RTX 5050 Laptop GPU. [Test log](pytest-cuda-nvrtc.log) |
 | Instruction decoder | Qwen's first 16 greedy token IDs matched Transformers with the KV cache on and off. [Parity test](instruct-parity.log) |
 | Browser | Real generation, benchmark selection, mobile navigation, saved-run access, keyboard dismissal and layout checks from 320 to 1920 px. [Browser results](browser.log) |
 | Template animation | Chrome with hardware acceleration rendered the local Unicorn Studio scene. The browser requested 15 distinct local paths and made zero external requests with off-origin traffic blocked. [Desktop capture](desktop-motion.png) |
@@ -27,6 +27,6 @@ Both checkpoints generated through the local service with Hugging Face offline m
 | Small-model benchmark suite | Inference, FP16 quantization baseline, continuous batching, KV cache, prefix caching, and speculative decoding completed. The last used GPT-Neo as both draft and target as a correctness control. [Suite results](local-suites.txt) |
 | Default model benchmarks | Inference, quantization, continuous batching, speculative decoding with separate GPT-2 checkpoints, KV cache and prefix caching all completed. The first default prefix run exposed FP16 ranking ties on two of six queries. The strict benchmark now reports its precision and defaults to FP32, where all six matched. [Initial statuses](suite-results.txt) · [Logit comparison](prefix-numerics.log) · [Prefix retest](prefix_caching-retest.log) |
 | Triton benchmarks | All five benchmark operations completed through the HTTP streaming endpoint. [Run log](triton_kernels-api.log) |
-| Handwritten CUDA extensions | The build stopped at the Ninja prerequisite. This Windows environment also lacks a discoverable CUDA toolkit, nvcc, and MSVC compiler. [Build output](cuda_kernels-api.log) |
+| Handwritten CUDA kernels | The dashboard ran all five benchmark groups using CuPy 14.2 and NVIDIA NVRTC on Windows. Six tests compared vector addition, both matrix multiplication kernels, softmax, layer normalization, and attention against PyTorch on a non-default CUDA stream. The separate nvcc/MSVC extension build remains unverified on this machine. [Benchmark output](cuda-nvrtc.log) · [Original extension build attempt](cuda_kernels-api.log) |
 
 The model weights live in the local Hugging Face cache. The test logs, screenshots, wheel, and SQLite outputs live in this validation directory.

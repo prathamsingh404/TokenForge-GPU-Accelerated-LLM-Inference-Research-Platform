@@ -12,17 +12,15 @@ softmax(x_i) = exp(x_i - max(x)) / sum(exp(x_j - max(x)))
 import torch
 from torch.utils.cpp_extension import load_inline
 
+from cuda_kernels import runtime
 
-CUDA_SOURCE = r"""
-#include <torch/extension.h>
-#include <cuda_runtime.h>
-#include <c10/cuda/CUDAStream.h>
-#include <c10/cuda/CUDAException.h>
-#include <float.h>
+
+DEVICE_SOURCE = r"""
+#include <math_constants.h>
 
 // Each block handles one row of the input matrix.
 // Uses shared memory reduction for the max and sum operations.
-__global__ void softmax_kernel(
+extern "C" __global__ void softmax_kernel(
     const float* __restrict__ input,
     float* __restrict__ output,
     int rows,
@@ -39,7 +37,7 @@ __global__ void softmax_kernel(
     float* row_output = output + row * cols;
 
     // Step 1: Find row maximum (parallel reduction)
-    float local_max = -FLT_MAX;
+    float local_max = -CUDART_INF_F;
     for (int i = tid; i < cols; i += blockDim.x) {
         local_max = fmaxf(local_max, row_input[i]);
     }
@@ -85,6 +83,14 @@ __global__ void softmax_kernel(
     }
 }
 
+"""
+
+CUDA_SOURCE = """
+#include <torch/extension.h>
+#include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
+""" + DEVICE_SOURCE + r"""
 torch::Tensor softmax_cuda(torch::Tensor input) {
     TORCH_CHECK(input.dim() == 2, "Input must be 2D");
     TORCH_CHECK(input.device().is_cuda(), "Input must be on CUDA");
@@ -131,8 +137,18 @@ def _get_module():
 
 def softmax(x: torch.Tensor) -> torch.Tensor:
     """Row-wise softmax using custom CUDA kernel."""
-    mod = _get_module()
-    return mod.softmax_cuda(x.float().cuda().contiguous())
+    x = runtime.fp32(x)
+    if not runtime.use_nvrtc():
+        return _get_module().softmax_cuda(x)
+    if x.ndim != 2:
+        raise ValueError("Expected a matrix")
+    out = torch.empty_like(x)
+    if x.numel():
+        rows, cols = x.shape
+        threads = runtime.reduction_threads(cols)
+        runtime.launch(DEVICE_SOURCE, "softmax_kernel", (rows,), (threads,),
+                       (x, out), (rows, cols), threads * 4)
+    return out
 
 
 def benchmark_softmax(sizes: list[tuple] = None, num_runs: int = 50):

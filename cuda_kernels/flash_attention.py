@@ -15,12 +15,10 @@ sophisticated tiling, vectorized loads, and warp-level primitives.
 import torch
 from torch.utils.cpp_extension import load_inline
 
-CUDA_SOURCE = r"""
-#include <torch/extension.h>
-#include <cuda_runtime.h>
-#include <c10/cuda/CUDAStream.h>
-#include <c10/cuda/CUDAException.h>
-#include <float.h>
+from cuda_kernels import runtime
+
+DEVICE_SOURCE = r"""
+#include <math_constants.h>
 
 #define BLOCK_SIZE 32
 
@@ -28,7 +26,7 @@ CUDA_SOURCE = r"""
 // For each block of Q rows, iterates over blocks of K/V columns,
 // computing partial attention scores and accumulating the output
 // without materializing the full attention matrix.
-__global__ void flash_attention_kernel(
+extern "C" __global__ void flash_attention_kernel(
     const float* __restrict__ Q,   // (seq_len, head_dim)
     const float* __restrict__ K,   // (seq_len, head_dim)
     const float* __restrict__ V,   // (seq_len, head_dim)
@@ -45,7 +43,7 @@ __global__ void flash_attention_kernel(
 
 
     // Online softmax accumulators
-    float running_max = -FLT_MAX;
+    float running_max = -CUDART_INF_F;
     float running_sum = 0.0f;
     float acc = 0.0f;  // Accumulated output for this (q_idx, d)
 
@@ -79,6 +77,14 @@ __global__ void flash_attention_kernel(
     O[q_idx * head_dim + d] = acc / running_sum;
 }
 
+"""
+
+CUDA_SOURCE = """
+#include <torch/extension.h>
+#include <cuda_runtime.h>
+#include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAException.h>
+""" + DEVICE_SOURCE + r"""
 torch::Tensor flash_attention_cuda(
     torch::Tensor Q,
     torch::Tensor K,
@@ -129,10 +135,16 @@ def _get_module():
 
 def flash_attention(Q: torch.Tensor, K: torch.Tensor, V: torch.Tensor) -> torch.Tensor:
     """Simplified Flash Attention with online softmax."""
-    mod = _get_module()
-    return mod.flash_attention_cuda(
-        Q.float().cuda().contiguous(), K.float().cuda().contiguous(), V.float().cuda().contiguous()
-    )
+    q, k, v = runtime.fp32(Q), runtime.fp32(K), runtime.fp32(V)
+    if not runtime.use_nvrtc():
+        return _get_module().flash_attention_cuda(q, k, v)
+    if q.ndim != 2 or q.shape != k.shape or q.shape != v.shape or not q.numel() or q.shape[1] > 1024:
+        raise ValueError("Expected matching nonempty matrices with up to 1024 features")
+    rows, features = q.shape
+    out = torch.empty_like(q)
+    runtime.launch(DEVICE_SOURCE, "flash_attention_kernel", (rows,), (features,),
+                   (q, k, v, out), (rows, features, features ** -0.5))
+    return out
 
 
 def standard_attention(Q: torch.Tensor, K: torch.Tensor, V: torch.Tensor) -> torch.Tensor:
