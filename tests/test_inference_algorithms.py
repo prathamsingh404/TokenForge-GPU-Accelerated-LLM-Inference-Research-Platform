@@ -200,14 +200,30 @@ class AlgorithmTests(unittest.TestCase):
         path = os.environ["TOKENFORGE_TEST_MODEL"]
         model = AutoModelForCausalLM.from_pretrained(path, local_files_only=True).eval()
         tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
-        cache = build_prefix(model, tokenizer)
         prompt = "Water freezes at"
         ids = tokenizer.encode(prompt)
-        expected = tokenizer.decode(greedy(model, ids, 3), skip_special_tokens=True)
-        for hit in (False, True):
-            text, stats = cache.generate(prompt, 3)
-            self.assertEqual((text, stats["cache_hit"]), (expected, hit))
-        print(f"Pretrained CPU prefix miss and hit both generated {text!r} for {prompt!r}")
+        inputs = torch.tensor([ids])
+
+        # A fresh library KV cache isolates trie reuse from low-precision
+        # differences between incremental and full-sequence attention.
+        reference = model.generate(
+            inputs, attention_mask=torch.ones_like(inputs), max_new_tokens=3,
+            do_sample=False, use_cache=True, pad_token_id=tokenizer.eos_token_id,
+        )
+        native = tokenizer.decode(reference[0, len(ids):], skip_special_tokens=True)
+
+        def check_cache(expected):
+            cache = build_prefix(model, tokenizer)
+            for hit in (False, True):
+                text, stats = cache.generate(prompt, 3)
+                self.assertEqual((text, stats["cache_hit"]), (expected, hit))
+
+        check_cache(native)
+        # Keep the independent full-recomputation check with FP32 accumulation.
+        model.float()
+        full = tokenizer.decode(greedy(model, ids, 3), skip_special_tokens=True)
+        check_cache(full)
+        print(f"Prefix miss and hit verified for {prompt!r}: native={native!r}, FP32={full!r}")
 
 
 if __name__ == "__main__":

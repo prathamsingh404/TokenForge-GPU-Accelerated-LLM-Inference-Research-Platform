@@ -48,3 +48,9 @@ The original README reported a 6.33× speedup on an RTX 4090 and a 2.58× cache 
 ## Enabling the CUDA kernel tests
 
 Set `TOKENFORGE_TEST_CUDA_KERNELS=1` in the CUDA environment before running `python -m pytest -q tests/test_cuda_kernels.py`. All six tests passed on an RTX 5050 Laptop GPU. The CPU workflow runs measurement and scheduling checks without compiling CUDA. A skipped GPU suite provides no kernel correctness evidence.
+
+## Reproducing precision-sensitive prefix reuse
+
+Set `TOKENFORGE_TEST_MODEL` to a local checkpoint directory and run `python -m pytest -s tests/test_inference_algorithms.py -k real_pretrained`. The test checks the first request and the repeated request against a fresh Transformers cache. It also runs the model in FP32 and checks both requests against full recomputation.
+
+With Qwen2.5-0.5B-Instruct on CPU, the prompt “Water freezes at” exposed a BF16 tie. Full recomputation gave token IDs 15 and 18 the same logit of 22.125. Incremental decoding raised ID 18 to 22.25. The resulting three-token continuations were “ 0 degrees” and “ 32”. FP32 picked ID 15 on both paths. Applications that require exact outputs should validate the precision and decoding path they deploy.
