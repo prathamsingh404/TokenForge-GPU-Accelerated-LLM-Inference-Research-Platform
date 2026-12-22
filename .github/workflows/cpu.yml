@@ -20,5 +20,5 @@ jobs:
       - run: python -m pip install -e '.[test,dashboard]'
       - run: |
           python -m pip install coverage==7.18.0
-          python -m coverage run --branch --source=tokenforge,benchmark_engine,core,profiling,continuous_batching,batching,kv_cache,prefix_caching,speculative_decoding,quantization -m pytest -q tests/test_measurements.py tests/test_scheduler_research.py tests/test_inference_algorithms.py
+          python -m coverage run --branch --source=tokenforge,benchmark_engine,core,profiling,continuous_batching,batching,kv_cache,prefix_caching,speculative_decoding,quantization -m pytest -q tests/test_measurements.py tests/test_scheduler_research.py tests/test_inference_algorithms.py tests/test_trie_pressure.py tests/test_distributed_estimates.py tests/test_batch_lifecycle.py
           python -m coverage report --skip-covered

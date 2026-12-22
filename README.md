@@ -54,3 +54,7 @@ Set `TOKENFORGE_TEST_CUDA_KERNELS=1` in the CUDA environment before running `pyt
 Set `TOKENFORGE_TEST_MODEL` to a local checkpoint directory and run `python -m pytest -s tests/test_inference_algorithms.py -k real_pretrained`. The test checks the first request and the repeated request against a fresh Transformers cache. It also runs the model in FP32 and checks both requests against full recomputation.
 
 With Qwen2.5-0.5B-Instruct on CPU, the prompt “Water freezes at” exposed a BF16 tie. Full recomputation gave token IDs 15 and 18 the same logit of 22.125. Incremental decoding raised ID 18 to 22.25. The resulting three-token continuations were “ 0 degrees” and “ 32”. FP32 picked ID 15 on both paths. Applications that require exact outputs should validate the precision and decoding path they deploy.
+
+## Request and cache regression tests
+
+Run `python -m pytest -q tests/test_batch_lifecycle.py tests/test_trie_pressure.py`. These CPU cases check that a duplicate request cannot overwrite an active request, failed work stays retired, and a rejected insertion cannot evict a valid prefix. The byte-pressure test keeps a parent prefix available after its longer child is evicted. These are state transitions and accounting checks. Throughput requires a separate timed workload.

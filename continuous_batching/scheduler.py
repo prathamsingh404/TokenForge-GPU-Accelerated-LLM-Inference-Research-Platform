@@ -3,12 +3,11 @@
 Request scheduler for continuous batching.
 
 Decides which requests enter the GPU batch at each iteration.
-Implements FCFS with preemption support — finished requests
+Implements FCFS with preemption support â€” finished requests
 are immediately replaced by waiting ones.
 """
 
 import time
-from typing import Optional
 from dataclasses import dataclass, field
 
 from continuous_batching.request_queue import InferenceRequest, RequestStatus
@@ -17,6 +16,7 @@ from continuous_batching.request_queue import InferenceRequest, RequestStatus
 @dataclass
 class ScheduledBatch:
     """A batch of requests ready for one decode iteration."""
+
     prefill_requests: list[InferenceRequest] = field(default_factory=list)
     decode_requests: list[InferenceRequest] = field(default_factory=list)
 
@@ -47,6 +47,8 @@ class ContinuousBatchScheduler:
         max_batch_size: int = 8,
         max_tokens_in_batch: int = 4096,
     ):
+        if max_batch_size <= 0 or max_tokens_in_batch <= 0:
+            raise ValueError("Batch limits must be positive")
         self.max_batch_size = max_batch_size
         self.max_tokens_in_batch = max_tokens_in_batch
 
@@ -57,6 +59,13 @@ class ContinuousBatchScheduler:
 
     def add_requests(self, requests: list[InferenceRequest]):
         """Add new requests to the waiting queue."""
+        known = set(self._active).union(r.request_id for r in self._waiting)
+        for req in requests:
+            if req.request_id in known:
+                raise ValueError("Duplicate request ID")
+            if req.max_new_tokens <= 0:
+                raise ValueError("Expected a positive generation budget")
+            known.add(req.request_id)
         for req in requests:
             req.status = RequestStatus.PENDING
             self._waiting.append(req)
@@ -74,7 +83,7 @@ class ContinuousBatchScheduler:
         # Carry forward active (decoding) requests
         completed_ids = []
         for rid, req in self._active.items():
-            if req.status == RequestStatus.COMPLETED:
+            if req.status in (RequestStatus.COMPLETED, RequestStatus.FAILED):
                 completed_ids.append(rid)
             elif req.generated_tokens >= req.max_new_tokens:
                 req.status = RequestStatus.COMPLETED
@@ -104,6 +113,10 @@ class ContinuousBatchScheduler:
         """Notify scheduler that a token was generated for a request."""
         if request_id in self._active:
             req = self._active[request_id]
+            if req.status in (RequestStatus.COMPLETED, RequestStatus.FAILED):
+                return
+            if req.generated_tokens >= req.max_new_tokens:
+                return
             if req.generated_tokens == 0:
                 req.first_token_time = time.monotonic()
             req.generated_tokens += 1
@@ -113,6 +126,8 @@ class ContinuousBatchScheduler:
         """Mark a request as finished."""
         if request_id in self._active:
             req = self._active[request_id]
+            if req.status in (RequestStatus.COMPLETED, RequestStatus.FAILED):
+                return
             req.status = RequestStatus.COMPLETED
             req.completion_time = time.monotonic()
 
@@ -129,7 +144,4 @@ class ContinuousBatchScheduler:
         return len(self._waiting)
 
     def get_completed(self) -> list[InferenceRequest]:
-        return [
-            r for r in self._active.values()
-            if r.status == RequestStatus.COMPLETED
-        ]
+        return [r for r in self._active.values() if r.status == RequestStatus.COMPLETED]
