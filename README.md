@@ -44,3 +44,7 @@ uv pip install --python .venv/Scripts/python.exe "cupy-cuda13x>=14,<15" "nvidia-
 ## Results and reproducibility
 
 The original README reported a 6.33× speedup on an RTX 4090 and a 2.58× cache compression ratio at 32k context. The upstream artifacts do not substantiate either result. For the repaired checkout, see the [audit and reproduction commands](reports/audit/assessment.md), [raw paired GPU runs](reports/audit/evidence/paired.json) and [prior-art comparison](reports/audit/prior-art.md). The comparison uses a public GPT-Neo checkpoint and short prompts. It measures generation and instrumentation on a single GPU. Long-context quality, production throughput and tail latency require separate experiments.
+
+## Enabling the CUDA kernel tests
+
+Set `TOKENFORGE_TEST_CUDA_KERNELS=1` in the CUDA environment before running `python -m pytest -q tests/test_cuda_kernels.py`. All six tests passed on an RTX 5050 Laptop GPU. The CPU workflow runs measurement and scheduling checks without compiling CUDA. A skipped GPU suite provides no kernel correctness evidence.
